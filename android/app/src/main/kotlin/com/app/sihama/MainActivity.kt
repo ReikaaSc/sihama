@@ -1,4 +1,4 @@
-package com.example.sihama
+package com.app.sihama
 
 import io.flutter.embedding.android.FlutterActivity
 

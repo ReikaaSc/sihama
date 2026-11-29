@@ -99,6 +99,8 @@ class MarketProduct {
     this.stock = 0,
     this.description = '',
     this.photoBytes,
+    this.createdBy,
+    this.isOwnedByCurrentUser = false,
   });
 
   final int? id;
@@ -108,6 +110,8 @@ class MarketProduct {
   final int stock;
   final String description;
   final Uint8List? photoBytes;
+  final String? createdBy;
+  final bool isOwnedByCurrentUser;
 
   Map<String, Object?> toMap() => {
     if (id != null) 'id': id,
@@ -133,6 +137,8 @@ class MarketProduct {
           : photo is List<int>
           ? Uint8List.fromList(photo)
           : null,
+      createdBy: map['created_by'] as String?,
+      isOwnedByCurrentUser: (map['is_owned_by_current_user'] as bool?) ?? false,
     );
   }
 }

@@ -26,22 +26,40 @@ class _ReportCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFB9E7A1), Color(0xFF5D8D46)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.grass_rounded,
-                  size: 38,
-                  color: Colors.white,
-                ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: report.photoBytes == null
+                    ? Container(
+                        width: 76,
+                        height: 76,
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Color(0xFFB9E7A1), Color(0xFF5D8D46)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.grass_rounded,
+                          size: 38,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Image.memory(
+                        report.photoBytes!,
+                        width: 76,
+                        height: 76,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 76,
+                          height: 76,
+                          color: const Color(0xFFE7F0E8),
+                          child: const Icon(
+                            Icons.broken_image_outlined,
+                            color: _green,
+                          ),
+                        ),
+                      ),
               ),
               const SizedBox(width: 12),
               Expanded(

@@ -65,7 +65,12 @@ class _MarketTabState extends State<_MarketTab> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleProducts = widget.products.where((product) {
+    final catalogProducts = widget.canManage
+        ? widget.products
+              .where((product) => product.isOwnedByCurrentUser)
+              .toList()
+        : widget.products;
+    final visibleProducts = catalogProducts.where((product) {
       final searchableText = [
         product.name,
         product.category,
@@ -346,6 +351,29 @@ class _MarketTabState extends State<_MarketTab> {
     if (id == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Produk belum siap untuk dipesan.')),
+      );
+      return;
+    }
+    if (product.createdBy == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Produk ini belum terhubung dengan toko penjual.'),
+        ),
+      );
+      return;
+    }
+    final selectedSellers = widget.products
+        .where((item) => item.id != null && _cart.containsKey(item.id))
+        .map((item) => item.createdBy)
+        .toSet();
+    if (selectedSellers.isNotEmpty &&
+        !selectedSellers.contains(product.createdBy)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Satu pesanan hanya dapat berisi produk dari satu toko.',
+          ),
+        ),
       );
       return;
     }

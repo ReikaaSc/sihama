@@ -1,41 +1,27 @@
 # SIHAMA
 
-SIHAMA is a Flutter prototype for reporting crop pests and diseases, reviewing
-reports, and browsing or managing agricultural products. The interface follows
-the role-based SIHAMA prototype for Pelapor, Penyuluh, and Mitra Toko.
+SIHAMA is a Flutter application for reporting crop pests and diseases, reviewing
+reports, and browsing or managing agricultural products for Pelapor, Penyuluh,
+and Mitra Toko.
 
-## Demo roles
+## Online service
 
-The opening screen lets you select a role and sign in or switch to the
-registration form. Demo credentials are prefilled for each role; any valid
-email and password of at least six characters can enter the local demo. Login,
-registration, document selection, notifications, and sample order records are
-not connected to a server.
+The app launched through `lib/main.dart` uses Supabase Authentication,
+PostgreSQL, and Storage. Reports, products, profiles, notifications, and orders
+are read from the online service; the production app requires an internet
+connection. SQLite is retained as a local repository implementation for
+development and tests; it is not an automatic offline-sync queue.
 
-## Local CRUD data
+Before running online, follow [the Supabase setup guide](supabase/README.md) to
+apply the consolidated `schema.sql` to the SIHAMA Supabase project and run
+`seed.sql` only when initial reference data is needed. Supply the public client
+configuration with `--dart-define=SUPABASE_URL=...` and
+`--dart-define=SUPABASE_PUBLISHABLE_KEY=...`. Never put a Supabase `service_role`
+key in the mobile app.
 
-The Android app stores data in a local SQLite database using `sqflite`. Data is
-kept on the device and is not synchronized to a server.
-
-The app supports local data operations for:
-
-- Crop reports: Pelapor can submit from **Buat Laporan Sekarang**, review from
-  **Laporan**, and use the report menu to edit or delete. Penyuluh can review
-  the same local report queue. New reports omit commodity selection; one or
-  more symptoms can be selected from a searchable picker. Report photos accept
-  PNG, JPG, and JPEG files up to 5 MB and are stored as bytes with the report.
-- AgriMarket products: Mitra Toko can use **Tambah produk** to create products
-  and each product menu to edit or delete name, category, price, and stock.
-- Shop orders: Pelapor can check out products after a report is reviewed.
-  Orders and stock deductions are committed together in SQLite; Mitra Toko can
-  progress orders from **Dipesan** to **Diproses**, **Dikirim**, and **Selesai**,
-  or cancel an early order and return its stock.
-- Farmer profile: create a profile when none exists, edit it from **Profil**,
-  or delete it from the profile screen.
-
-Example reports, products, profiles, and shop orders are inserted when the
-database is first created. Adviser reference entries and sample notification
-messages remain prototype-only and are not stored in SQLite.
+Self-registration is for Pelapor. Penyuluh and Mitra Toko accounts and their
+roles must be managed by an administrator. Configure email confirmation,
+redirect URLs, and email delivery in Supabase before enabling public sign-up.
 
 ## Source architecture and auth storage
 
@@ -46,11 +32,9 @@ session storage are in `lib/core/`; business modules are grouped under
 `lib/shared/`.
 
 Supabase sessions and PKCE verifiers use `flutter_secure_storage`. On first
-startup, any matching legacy values in `SharedPreferences` are migrated and
-removed. Override the public Supabase client settings at build time with
-`--dart-define=SUPABASE_URL=...` and
-`--dart-define=SUPABASE_PUBLISHABLE_KEY=...`; production data access must still
-be protected by Supabase RLS policies.
+startup, matching legacy values in `SharedPreferences` are migrated and
+removed. Client-side keys are public by design; every database and storage
+operation must still be constrained by tested Supabase RLS policies.
 
 ## Run and test
 
@@ -64,8 +48,24 @@ flutter analyze
 ## Build Android APK
 
 ```powershell
-flutter build apk --release
+flutter build apk --debug
 ```
 
-The redesigned release APK is copied to
-`apk_output/sihama-figma-redesign-release.apk`.
+Release builds use the selected application ID `com.app.sihama` and require a
+private Android upload key. Confirm the ID is available in Play Console before
+creating the app; package names cannot be changed after the app is created.
+Create `android/key.properties` from `android/key.properties.example`. The
+signing properties and keystore are ignored by Git. Gradle intentionally
+rejects a release build if signing values are missing; do not use a debug key
+for Play Store distribution.
+
+```powershell
+flutter build appbundle --release `
+  --dart-define=SUPABASE_URL=... `
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=...
+```
+
+Before publishing, also provide a public privacy policy, complete Google Play's
+Data safety disclosures, configure account deletion and email delivery, and
+test RLS, account lifecycle, and core workflows against the production
+Supabase project.

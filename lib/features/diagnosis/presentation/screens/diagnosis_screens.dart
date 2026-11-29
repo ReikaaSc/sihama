@@ -64,14 +64,51 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     try {
       final entries = await widget.repository.getDiagnosisReferences();
       if (!mounted) return;
-      setState(() {
-        _entries = entries;
-        _loadError = null;
-        _refreshFailed = false;
-      });
+      final entriesChanged = !_sameDiagnosisEntries(_entries, entries);
+      _refreshFailed = false;
+      if (entriesChanged || _loadError != null) {
+        setState(() {
+          _entries = entries;
+          _loadError = null;
+        });
+      }
     } finally {
       _isFetchingEntries = false;
     }
+  }
+
+  bool _sameDiagnosisEntries(
+    List<DiagnosisReference> current,
+    List<DiagnosisReference> updated,
+  ) {
+    if (current.length != updated.length) return false;
+    for (var index = 0; index < current.length; index++) {
+      final oldEntry = current[index];
+      final newEntry = updated[index];
+      if (oldEntry.id != newEntry.id ||
+          oldEntry.slug != newEntry.slug ||
+          oldEntry.name != newEntry.name ||
+          oldEntry.category != newEntry.category ||
+          oldEntry.shortDescription != newEntry.shortDescription ||
+          oldEntry.affectedPlantParts != newEntry.affectedPlantParts ||
+          oldEntry.growthPhase != newEntry.growthPhase ||
+          oldEntry.firstSymptoms != newEntry.firstSymptoms ||
+          oldEntry.typicalCauses != newEntry.typicalCauses ||
+          oldEntry.moreInfo != newEntry.moreInfo ||
+          !_sameIdList(oldEntry.symptomIds, newEntry.symptomIds) ||
+          !_sameIdList(oldEntry.medicineIds, newEntry.medicineIds)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _sameIdList(List<int> first, List<int> second) {
+    if (first.length != second.length) return false;
+    for (var index = 0; index < first.length; index++) {
+      if (first[index] != second[index]) return false;
+    }
+    return true;
   }
 
   Future<void> _pollEntries() async {

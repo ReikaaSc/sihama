@@ -225,6 +225,7 @@ class SupabaseSihamaRepository
     return Future.wait(
       rows.map((row) async {
         final values = Map<String, Object?>.from(row);
+        values['is_owned_by_current_user'] = values['created_by'] == _userId;
         final photoPath = values.remove('photo_path') as String?;
         values['photo_bytes'] = await _download(photoPath);
         return MarketProduct.fromMap(values);
@@ -457,9 +458,9 @@ class SupabaseSihamaRepository
   }
 
   @override
-  Future<void> deleteProfile(int id) async {
-    await _client.rpc('delete_current_account');
-  }
+  Future<void> deleteProfile(int id) => throw StateError(
+    'Penghapusan profil $id harus melalui verifikasi kata sandi akun.',
+  );
 
   @override
   Future<List<SihamaNotification>> getNotifications() async {

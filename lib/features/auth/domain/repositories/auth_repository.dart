@@ -12,6 +12,8 @@ abstract interface class AuthRepository {
     required String password,
   });
 
+  Future<void> requestPasswordReset(String email);
+  Future<void> updatePassword(String password);
   Future<SihamaRole?> currentRole();
   Future<void> signOut();
   Future<void> deleteCurrentAccount(String password);

@@ -10,4 +10,5 @@ class SupabaseConfig {
     'SUPABASE_PUBLISHABLE_KEY',
     defaultValue: 'sb_publishable_6cmf4jRuyAY84oLdC9Jxiw_N2-SBHpq',
   );
+  static const authRedirectUrl = 'sihama://auth-callback';
 }

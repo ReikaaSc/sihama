@@ -75,7 +75,7 @@ class _SihamaShellState extends State<SihamaShell> {
   bool _loading = true;
   Object? _loadError;
   Timer? _refreshTimer;
-  bool _isLoadingData = false;
+  Future<void>? _activeDataLoad;
   bool _hasBackgroundRefreshError = false;
 
   bool get _hasReviewedReport =>
@@ -103,9 +103,31 @@ class _SihamaShellState extends State<SihamaShell> {
     );
   }
 
-  Future<void> _loadData({bool showLoading = true}) async {
-    if (_isLoadingData) return;
-    _isLoadingData = true;
+  Future<void> _loadData({
+    bool showLoading = true,
+    bool refreshAfterPending = false,
+  }) async {
+    final pendingLoad = _activeDataLoad;
+    if (pendingLoad != null) {
+      await pendingLoad;
+      if (!refreshAfterPending || !mounted) return;
+      if (identical(_activeDataLoad, pendingLoad)) {
+        _activeDataLoad = null;
+      }
+    }
+
+    final load = _performLoadData(showLoading: showLoading);
+    _activeDataLoad = load;
+    try {
+      await load;
+    } finally {
+      if (identical(_activeDataLoad, load)) {
+        _activeDataLoad = null;
+      }
+    }
+  }
+
+  Future<void> _performLoadData({required bool showLoading}) async {
     if (showLoading && mounted) setState(() => _loading = true);
     try {
       await _repository.initialize();
@@ -115,15 +137,35 @@ class _SihamaShellState extends State<SihamaShell> {
       final profile = await _repository.getProfile();
       final notifications = await _repository.getNotifications();
       if (!mounted) return;
-      setState(() {
-        _reports = reports;
-        _products = products;
-        _orders = orders;
-        _notifications = notifications;
-        _profile = profile;
-        _loadError = null;
-        _loading = false;
-      });
+      final dataChanged =
+          !_sameRecords(_reports, reports, (report) => report.toMap()) ||
+          !_sameRecords(_products, products, (product) => product.toMap()) ||
+          !_sameRecords(_orders, orders, (order) => order.toMap()) ||
+          !_sameValue(_profile?.toMap(), profile?.toMap()) ||
+          !_sameRecords(
+            _notifications,
+            notifications,
+            (notification) => {
+              'id': notification.id,
+              'title': notification.title,
+              'message': notification.message,
+              'date': notification.date.toIso8601String(),
+              'report_id': notification.reportId,
+              'order_id': notification.orderId,
+              'is_read': notification.isRead,
+            },
+          );
+      if (dataChanged || _loadError != null || _loading) {
+        setState(() {
+          _reports = reports;
+          _products = products;
+          _orders = orders;
+          _notifications = notifications;
+          _profile = profile;
+          _loadError = null;
+          _loading = false;
+        });
+      }
       _hasBackgroundRefreshError = false;
     } catch (error) {
       if (!mounted) return;
@@ -141,9 +183,42 @@ class _SihamaShellState extends State<SihamaShell> {
           );
         }
       }
-    } finally {
-      _isLoadingData = false;
     }
+  }
+
+  bool _sameRecords<T>(
+    List<T> current,
+    List<T> updated,
+    Map<String, Object?> Function(T) toMap,
+  ) {
+    if (current.length != updated.length) return false;
+    for (var index = 0; index < current.length; index++) {
+      if (!_sameValue(toMap(current[index]), toMap(updated[index]))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _sameValue(Object? first, Object? second) {
+    if (identical(first, second)) return true;
+    if (first is Map && second is Map) {
+      if (first.length != second.length) return false;
+      for (final key in first.keys) {
+        if (!second.containsKey(key) || !_sameValue(first[key], second[key])) {
+          return false;
+        }
+      }
+      return true;
+    }
+    if (first is List && second is List) {
+      if (first.length != second.length) return false;
+      for (var index = 0; index < first.length; index++) {
+        if (!_sameValue(first[index], second[index])) return false;
+      }
+      return true;
+    }
+    return first == second;
   }
 
   @override
@@ -158,7 +233,7 @@ class _SihamaShellState extends State<SihamaShell> {
   ) async {
     try {
       await action();
-      await _loadData(showLoading: false);
+      await _loadData(showLoading: false, refreshAfterPending: true);
       if (!mounted) return false;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(successMessage)));
@@ -175,7 +250,7 @@ class _SihamaShellState extends State<SihamaShell> {
   Future<bool> _submitReport(CropReport report) async {
     try {
       await _repository.createReport(report);
-      await _loadData(showLoading: false);
+      await _loadData(showLoading: false, refreshAfterPending: true);
       if (!mounted) return false;
       var savedReport = report;
       for (final existingReport in _reports) {
@@ -825,6 +900,16 @@ class _SihamaShellState extends State<SihamaShell> {
 
   Future<void> _editReport(CropReport report) async {
     List<DiagnosisReference> diagnoses = const [];
+    List<Symptom> symptoms;
+    try {
+      symptoms = await _repository.getSymptoms();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Checklist gejala gagal dimuat: $error')),
+      );
+      return;
+    }
     if (widget.role == SihamaRole.penyuluh) {
       try {
         diagnoses = await _repository.getDiagnosisReferences();
@@ -843,6 +928,7 @@ class _SihamaShellState extends State<SihamaShell> {
         report: report,
         role: widget.role,
         diagnoses: diagnoses,
+        symptoms: symptoms,
       ),
     );
     if (updated != null) {
@@ -914,6 +1000,8 @@ class _SihamaShellState extends State<SihamaShell> {
           stock: stock,
           description: product.description,
           photoBytes: product.photoBytes,
+          createdBy: product.createdBy,
+          isOwnedByCurrentUser: product.isOwnedByCurrentUser,
         ),
       );
     });

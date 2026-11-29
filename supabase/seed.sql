@@ -105,3 +105,37 @@ select 'Dithane M-45 80 WP', 'Fungisida', 68000, 3
 where not exists (
   select 1 from public.products where name = 'Dithane M-45 80 WP'
 );
+
+insert into public.diseases (
+  legacy_slug, name, category, description, general_treatment,
+  affected_plant_parts, growth_phase, first_symptoms, typical_causes, more_info
+)
+select slug, name, category, short_description, typical_causes,
+       affected_plant_parts, growth_phase, first_symptoms, typical_causes, more_info
+from public.diagnosis_references
+on conflict (legacy_slug) do update
+set name = excluded.name,
+    category = excluded.category,
+    description = excluded.description,
+    general_treatment = excluded.general_treatment,
+    affected_plant_parts = excluded.affected_plant_parts,
+    growth_phase = excluded.growth_phase,
+    first_symptoms = excluded.first_symptoms,
+    typical_causes = excluded.typical_causes,
+    more_info = excluded.more_info;
+
+insert into public.symptoms (name)
+select distinct trim(symptom)
+from public.diagnosis_references reference
+cross join lateral regexp_split_to_table(reference.first_symptoms, ';') symptom
+where trim(symptom) <> ''
+on conflict (name) do nothing;
+
+insert into public.disease_symptoms (disease_id, symptom_id)
+select disease.id, symptom.id
+from public.diagnosis_references reference
+join public.diseases disease on disease.legacy_slug = reference.slug
+cross join lateral regexp_split_to_table(reference.first_symptoms, ';') symptom_name
+join public.symptoms symptom on symptom.name = trim(symptom_name)
+where trim(symptom_name) <> ''
+on conflict do nothing;

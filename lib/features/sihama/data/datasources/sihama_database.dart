@@ -402,7 +402,15 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
       'products',
       orderBy: 'name COLLATE NOCASE',
     );
-    return rows.map(MarketProduct.fromMap).toList();
+    return rows
+        .map(
+          (row) => MarketProduct.fromMap({
+            ...row,
+            'created_by': 'local-shop',
+            'is_owned_by_current_user': true,
+          }),
+        )
+        .toList();
   }
 
   @override

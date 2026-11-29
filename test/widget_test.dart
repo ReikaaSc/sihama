@@ -5,8 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:sihama/app.dart';
+import 'package:sihama/features/auth/domain/entities/auth_submission_result.dart';
 import 'package:sihama/features/auth/domain/entities/sihama_role.dart';
+import 'package:sihama/features/auth/domain/repositories/auth_repository.dart';
 import 'package:sihama/features/auth/presentation/screens/auth_screen.dart';
+import 'package:sihama/features/auth/presentation/screens/password_recovery_screen.dart';
 import 'package:sihama/features/diagnosis/data/datasources/diagnosis_dataset.dart';
 import 'package:sihama/features/reports/data/datasources/report_image.dart';
 import 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
@@ -35,6 +38,76 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Masukkan alamat email yang valid.'), findsOneWidget);
+  });
+
+  testWidgets('signed-in users can request a password recovery email', (
+    WidgetTester tester,
+  ) async {
+    final authRepository = _MemoryAuthRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AuthScreen(authService: authRepository, onAuthenticated: (_) {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final emailField = find.byType(TextFormField).at(0);
+    await tester.enterText(emailField, 'pelapor@example.id');
+    final recoveryButton = find.byKey(const ValueKey('auth-forgot-password'));
+    await tester.ensureVisible(recoveryButton);
+    await tester.tap(recoveryButton);
+    await tester.pumpAndSettle();
+
+    expect(authRepository.passwordResetEmails, ['pelapor@example.id']);
+    expect(
+      find.text(
+        'Jika email terdaftar, tautan pemulihan kata sandi telah dikirim.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('password recovery requires matching new passwords', (
+    WidgetTester tester,
+  ) async {
+    final authRepository = _MemoryAuthRepository();
+    var completed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PasswordRecoveryScreen(
+          authRepository: authRepository,
+          onCompleted: () async {
+            completed = true;
+          },
+          onCancel: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('recovery-password')),
+      'new-pass-123',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('recovery-password-confirmation')),
+      'different-pass',
+    );
+    final saveButton = find.widgetWithText(FilledButton, 'Simpan kata sandi');
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Konfirmasi kata sandi tidak cocok.'), findsOneWidget);
+    expect(completed, isFalse);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('recovery-password-confirmation')),
+      'new-pass-123',
+    );
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(authRepository.updatedPassword, 'new-pass-123');
+    expect(completed, isTrue);
   });
 
   testWidgets('diagnosis dataset parses all bundled records', (
@@ -448,28 +521,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Budi Santoso'), findsOneWidget);
 
-    await tester.drag(find.byType(ListView).first, const Offset(0, -350));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Hapus profil'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Hapus'));
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, 500));
-    await tester.pumpAndSettle();
-    expect(find.text('Profil belum dibuat'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Buat profil'));
-    await tester.tap(find.text('Buat profil'));
-    await tester.pumpAndSettle();
-    final createProfileFields = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextFormField),
-    );
-    await tester.enterText(createProfileFields.at(0), 'Budi Baru');
-    await tester.enterText(createProfileFields.at(2), 'Bogor');
-    await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
-    expect(find.text('Budi Baru'), findsOneWidget);
+    expect(find.text('Budi Santoso'), findsOneWidget);
   });
 
   testWidgets('reporter sees report status as read-only when editing', (
@@ -509,6 +561,11 @@ void main() {
     expect(find.text('Tulis pesan...'), findsOneWidget);
     expect(find.byIcon(Icons.add_photo_alternate_outlined), findsNothing);
     expect(find.text('Ubah gejala'), findsNothing);
+    await tester.enterText(find.byType(TextField).last, 'Pesan uji');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Pesan uji'), findsOneWidget);
+    expect(find.textContaining('Pesan gagal disimpan'), findsNothing);
   });
 
   testWidgets('all roles show account identity and data-backed notifications', (
@@ -685,6 +742,33 @@ void main() {
     expect(repository.reportReadCount, greaterThan(1));
   });
 
+  testWidgets('all account roles can open account deletion', (
+    WidgetTester tester,
+  ) async {
+    for (final role in SihamaRole.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SihamaShell(
+            key: ValueKey(role),
+            repository: _MemoryRepository(),
+            role: role,
+            onDeleteAccount: (_) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Profil').last);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Hapus akun'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      expect(find.text('Hapus akun'), findsOneWidget);
+    }
+  });
+
   testWidgets(
     'account deletion requires two confirmations, password, and five seconds',
     (WidgetTester tester) async {
@@ -768,6 +852,77 @@ void main() {
     expect(find.text('Nordox 56 WP'), findsOneWidget);
   });
 
+  testWidgets('shop management list excludes products owned by other shops', (
+    WidgetTester tester,
+  ) async {
+    final repository = _MemoryRepository();
+    final otherShopProduct = repository.products.first;
+    repository.products[0] = MarketProduct(
+      id: otherShopProduct.id,
+      name: otherShopProduct.name,
+      category: otherShopProduct.category,
+      price: otherShopProduct.price,
+      stock: otherShopProduct.stock,
+      createdBy: 'another-shop',
+      isOwnedByCurrentUser: false,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SihamaShell(repository: repository, role: SihamaRole.mitraToko),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Produk'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kocide 54 WDG'), findsNothing);
+    expect(find.text('Nordox 56 WP'), findsOneWidget);
+  });
+
+  testWidgets('checkout cart cannot mix products from different shops', (
+    WidgetTester tester,
+  ) async {
+    final repository = _MemoryRepository();
+    final report = repository.reports.first;
+    repository.reports[0] = report.copyWith(status: 'Selesai Ditinjau');
+    final otherShopProduct = repository.products[1];
+    repository.products[1] = MarketProduct(
+      id: otherShopProduct.id,
+      name: otherShopProduct.name,
+      category: otherShopProduct.category,
+      price: otherShopProduct.price,
+      stock: otherShopProduct.stock,
+      createdBy: 'another-shop',
+    );
+
+    await tester.pumpWidget(SihamaApp(repository: repository));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Masuk'));
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AgriMarket'));
+    await tester.pumpAndSettle();
+
+    final firstShopProduct = find.byTooltip(
+      'Tambah Kocide 54 WDG ke keranjang',
+    );
+    await tester.ensureVisible(firstShopProduct);
+    await tester.tap(firstShopProduct);
+    await tester.pumpAndSettle();
+    final secondShopProduct = find.byTooltip(
+      'Tambah Nordox 56 WP ke keranjang',
+    );
+    await tester.ensureVisible(secondShopProduct);
+    await tester.tap(secondShopProduct);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Satu pesanan hanya dapat berisi produk dari satu toko.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Lanjutkan pesanan (1)'), findsOneWidget);
+  });
+
   testWidgets(
     'AgriMarket groups diagnosis recommendations and tracks quantity',
     (WidgetTester tester) async {
@@ -817,7 +972,17 @@ void main() {
   testWidgets('Mitra Toko can create, edit, and delete products', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(SihamaApp(repository: _MemoryRepository()));
+    final repository = _MemoryRepository();
+    var productImagePicked = false;
+    await tester.pumpWidget(
+      SihamaApp(
+        repository: repository,
+        imagePicker: () async {
+          productImagePicked = true;
+          return ReportImage(name: 'product.png', bytes: _samplePng);
+        },
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Mitra Toko'));
@@ -830,16 +995,41 @@ void main() {
 
     await tester.tap(find.text('Tambah produk'));
     await tester.pumpAndSettle();
-    final productFields = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextFormField),
-    );
+    expect(find.text('Tambah Produk'), findsOneWidget);
+    final productFields = find.byType(TextFormField);
     await tester.enterText(productFields.at(0), 'Z-Pupuk uji');
     await tester.enterText(productFields.at(1), '12500');
     await tester.enterText(productFields.at(2), '12');
-    await tester.tap(find.text('Simpan'));
+    await tester.enterText(productFields.at(3), 'Pupuk untuk uji produk.');
+    final uploadPhoto = find.text('Unggah foto produk');
+    await tester.drag(find.byType(ListView).last, const Offset(0, -240));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    final imagePickerTarget = find.ancestor(
+      of: uploadPhoto,
+      matching: find.byType(InkWell),
+    );
+    await tester.ensureVisible(imagePickerTarget);
+    await tester.tap(imagePickerTarget);
+    await tester.pumpAndSettle();
+    expect(productImagePicked, isTrue);
+    await tester.tap(find.text('Simpan Produk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tambah Produk'), findsNothing);
+    expect(
+      repository.products.any((product) => product.name == 'Z-Pupuk uji'),
+      isTrue,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Z-Pupuk uji'),
+      240,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .last,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Z-Pupuk uji'), findsOneWidget);
     expect(find.text('Stok 12 · Tersedia'), findsOneWidget);
@@ -850,12 +1040,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit produk'));
     await tester.pumpAndSettle();
-    final editProductFields = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextFormField),
-    );
+    expect(find.text('Ubah Produk'), findsOneWidget);
+    final editProductFields = find.byType(TextFormField);
     await tester.enterText(editProductFields.at(0), 'Z-Pupuk diperbarui');
-    await tester.tap(find.text('Simpan'));
+    await tester.tap(find.text('Simpan Perubahan'));
     await tester.pumpAndSettle();
     expect(find.text('Z-Pupuk diperbarui'), findsOneWidget);
 
@@ -873,7 +1061,24 @@ void main() {
   testWidgets(
     'Penyuluh can access reports, disease references, and notifications',
     (WidgetTester tester) async {
-      await tester.pumpWidget(SihamaApp(repository: _MemoryRepository()));
+      final repository = _MemoryRepository();
+      repository.notifications.add(
+        SihamaNotification(
+          id: 1,
+          title: 'Laporan SIH-240618 menunggu peninjauan',
+          message: 'Laporan baru menunggu peninjauan.',
+          date: DateTime(2025, 6, 18, 8, 24),
+          reportId: 'SIH-240618',
+        ),
+      );
+      final diagnosisReference = await tester.runAsync(() async {
+        final source = await rootBundle.loadString(DiagnosisDataset.assetPath);
+        return DiagnosisDataset.parse(source).singleWhere(
+          (reference) => reference.name == 'Bercak daun bakteri / layu bakteri',
+        );
+      });
+      repository.diagnosisReferences.add(diagnosisReference!);
+      await tester.pumpWidget(SihamaApp(repository: repository));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Penyuluh'));
@@ -885,7 +1090,7 @@ void main() {
       await tester.tap(find.text('Basis Data'));
       await tester.pumpAndSettle();
       expect(find.text('Basis Data Gejala-Penyakit'), findsOneWidget);
-      expect(find.text('Hawar Daun Bakteri'), findsOneWidget);
+      expect(find.text('Bercak daun bakteri / layu bakteri'), findsOneWidget);
 
       await tester.tap(find.text('Notifikasi'));
       await tester.pumpAndSettle();
@@ -1083,10 +1288,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Riwayat laporan'), findsOneWidget);
     expect(find.text('Petak Selatan'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && widget.image is MemoryImage,
+      ),
+      findsWidgets,
+    );
 
     await tester.tap(find.byTooltip('Aksi laporan').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit laporan'));
+    await tester.pumpAndSettle();
+    final symptomCheckbox = find.byKey(const ValueKey('edit-report-symptom-1'));
+    await tester.ensureVisible(symptomCheckbox);
+    expect(tester.widget<CheckboxListTile>(symptomCheckbox).value, isTrue);
+    await tester.tap(symptomCheckbox);
     await tester.pumpAndSettle();
     final editReportFields = find.descendant(
       of: find.byType(AlertDialog),
@@ -1096,6 +1312,7 @@ void main() {
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
     expect(find.text('Petak Revisi'), findsOneWidget);
+    expect(repository.reports.first.symptomIds, isEmpty);
 
     await tester.tap(find.byTooltip('Aksi laporan').first);
     await tester.pumpAndSettle();
@@ -1112,6 +1329,44 @@ final _samplePng = Uint8List.fromList(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rG0AAAAASUVORK5CYII=',
   ),
 );
+
+class _MemoryAuthRepository implements AuthRepository {
+  final List<String> passwordResetEmails = [];
+  String? updatedPassword;
+
+  @override
+  String? get currentEmail => null;
+
+  @override
+  String? get currentName => null;
+
+  @override
+  Future<AuthSubmissionResult> submit({
+    required bool registering,
+    required String name,
+    required String email,
+    required String password,
+  }) async => const AuthSubmissionResult(role: SihamaRole.pelapor);
+
+  @override
+  Future<void> requestPasswordReset(String email) async {
+    passwordResetEmails.add(email);
+  }
+
+  @override
+  Future<void> updatePassword(String password) async {
+    updatedPassword = password;
+  }
+
+  @override
+  Future<SihamaRole?> currentRole() async => SihamaRole.pelapor;
+
+  @override
+  Future<void> signOut() async {}
+
+  @override
+  Future<void> deleteCurrentAccount(String password) async {}
+}
 
 class _MemoryRepository implements SihamaRepository {
   int reportReadCount = 0;
@@ -1139,6 +1394,8 @@ class _MemoryRepository implements SihamaRepository {
       category: 'Bakterisida',
       price: 85000,
       stock: 42,
+      createdBy: 'shop-owner',
+      isOwnedByCurrentUser: true,
     ),
     const MarketProduct(
       id: 2,
@@ -1146,6 +1403,8 @@ class _MemoryRepository implements SihamaRepository {
       category: 'Bakterisida',
       price: 72000,
       stock: 4,
+      createdBy: 'shop-owner',
+      isOwnedByCurrentUser: true,
     ),
     const MarketProduct(
       id: 3,
@@ -1153,6 +1412,8 @@ class _MemoryRepository implements SihamaRepository {
       category: 'Fungisida',
       price: 142000,
       stock: 18,
+      createdBy: 'shop-owner',
+      isOwnedByCurrentUser: true,
     ),
     const MarketProduct(
       id: 4,
@@ -1160,6 +1421,8 @@ class _MemoryRepository implements SihamaRepository {
       category: 'Fungisida',
       price: 68000,
       stock: 3,
+      createdBy: 'shop-owner',
+      isOwnedByCurrentUser: true,
     ),
   ];
 
@@ -1268,6 +1531,10 @@ class _MemoryRepository implements SihamaRepository {
         category: product.category,
         price: product.price,
         stock: product.stock,
+        description: product.description,
+        photoBytes: product.photoBytes,
+        createdBy: product.createdBy ?? 'shop-owner',
+        isOwnedByCurrentUser: true,
       ),
     );
     return id;
@@ -1308,6 +1575,8 @@ class _MemoryRepository implements SihamaRepository {
         category: product.category,
         price: product.price,
         stock: product.stock - item.quantity,
+        createdBy: product.createdBy,
+        isOwnedByCurrentUser: product.isOwnedByCurrentUser,
       );
     }
     orders.insert(0, order);
@@ -1341,6 +1610,8 @@ class _MemoryRepository implements SihamaRepository {
           category: product.category,
           price: product.price,
           stock: product.stock + item.quantity,
+          createdBy: product.createdBy,
+          isOwnedByCurrentUser: product.isOwnedByCurrentUser,
         );
       }
     }

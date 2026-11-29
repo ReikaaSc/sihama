@@ -274,22 +274,20 @@ class _ProfileTab extends StatelessWidget {
           onTap: () => _showProfileMessage(context, 'Bantuan'),
         ),
         const SizedBox(height: 12),
-        if (isReporter) ...[
-          OutlinedButton.icon(
-            onPressed: onDelete,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF9B4038),
-              minimumSize: const Size.fromHeight(50),
-              side: const BorderSide(color: Color(0xFFE8D6D4)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
+        OutlinedButton.icon(
+          onPressed: onDelete,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF9B4038),
+            minimumSize: const Size.fromHeight(50),
+            side: const BorderSide(color: Color(0xFFE8D6D4)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
-            icon: const Icon(Icons.delete_outline_rounded),
-            label: const Text('Hapus akun'),
           ),
-          const SizedBox(height: 10),
-        ],
+          icon: const Icon(Icons.delete_outline_rounded),
+          label: const Text('Hapus akun'),
+        ),
+        const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: onLogout == null
               ? null

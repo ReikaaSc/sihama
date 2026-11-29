@@ -41,7 +41,9 @@ class _ConversationTabState extends State<_ConversationTab> {
 
   void _refreshMessages() {
     if (!mounted) return;
-    setState(() => _messagesFuture = _loadMessages());
+    setState(() {
+      _messagesFuture = _loadMessages();
+    });
   }
 
   @override
@@ -294,10 +296,9 @@ class _ChatScreenState extends State<_ChatScreen> {
 
   void _refreshMessages() {
     if (!mounted) return;
-    setState(
-      () =>
-          _messagesFuture = widget.repository.getChatMessages(widget.reportId),
-    );
+    setState(() {
+      _messagesFuture = widget.repository.getChatMessages(widget.reportId);
+    });
   }
 
   Future<void> _refreshReportStatus() async {

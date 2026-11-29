@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sihama/features/auth/data/repositories/supabase_auth_service.dart';
 import 'package:sihama/features/auth/domain/entities/sihama_role.dart';
 import 'package:sihama/features/auth/presentation/screens/auth_screen.dart';
+import 'package:sihama/features/auth/presentation/screens/password_recovery_screen.dart';
 import 'package:sihama/features/auth/domain/repositories/auth_repository.dart';
 import 'package:sihama/core/constants/app_assets.dart';
 import 'package:sihama/features/reports/data/datasources/report_image.dart';
@@ -32,6 +33,7 @@ class _SihamaAppState extends State<SihamaApp> {
   final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
   InternetConnection? _internetConnection;
   StreamSubscription<InternetStatus>? _internetStatusSubscription;
+  StreamSubscription<AuthState>? _authStateSubscription;
   InternetStatus? _internetStatus;
   late final bool _onlineMode = widget.repository == null;
   late final AuthRepository? _authService = _onlineMode
@@ -40,12 +42,15 @@ class _SihamaAppState extends State<SihamaApp> {
   late final SihamaRepository _repository =
       widget.repository ?? SupabaseSihamaRepository(Supabase.instance.client);
   bool _checkingSession = true;
+  bool _isPasswordRecovery = false;
   Object? _startupError;
 
   @override
   void initState() {
     super.initState();
     if (_onlineMode) {
+      _authStateSubscription = Supabase.instance.client.auth.onAuthStateChange
+          .listen(_onAuthStateChanged);
       _internetConnection = InternetConnection.createInstance(
         checkInterval: const Duration(seconds: 5),
         useDefaultOptions: false,
@@ -87,6 +92,12 @@ class _SihamaAppState extends State<SihamaApp> {
           ? const _SihamaLoadingScreen()
           : _startupError != null
           ? _StartupErrorScreen(error: _startupError!, onRetry: _restoreSession)
+          : _isPasswordRecovery
+          ? PasswordRecoveryScreen(
+              authRepository: _authService!,
+              onCompleted: _completePasswordRecovery,
+              onCancel: _cancelPasswordRecovery,
+            )
           : _role == null
           ? AuthScreen(
               authService: _authService,
@@ -152,6 +163,7 @@ class _SihamaAppState extends State<SihamaApp> {
       setState(() {
         _role = role;
         _checkingSession = false;
+        _startupError = null;
       });
     } catch (error) {
       if (!mounted) return;
@@ -160,6 +172,43 @@ class _SihamaAppState extends State<SihamaApp> {
         _checkingSession = false;
       });
     }
+  }
+
+  void _onAuthStateChanged(AuthState state) {
+    if (!mounted) return;
+    if (state.event == AuthChangeEvent.passwordRecovery) {
+      setState(() {
+        _isPasswordRecovery = true;
+        _role = null;
+      });
+    } else if (state.event == AuthChangeEvent.signedIn) {
+      unawaited(_restoreSession(showLoading: false));
+    } else if (state.event == AuthChangeEvent.signedOut) {
+      _clearCachedMedia();
+      setState(() {
+        _isPasswordRecovery = false;
+        _role = null;
+      });
+    }
+  }
+
+  Future<void> _completePasswordRecovery() async {
+    final role = await _authService!.currentRole();
+    if (!mounted) return;
+    setState(() {
+      _role = role;
+      _isPasswordRecovery = false;
+      _startupError = null;
+    });
+  }
+
+  Future<void> _cancelPasswordRecovery() async {
+    await _authService?.signOut();
+    if (!mounted) return;
+    setState(() {
+      _role = null;
+      _isPasswordRecovery = false;
+    });
   }
 
   Future<void> _logout() async {
@@ -187,6 +236,7 @@ class _SihamaAppState extends State<SihamaApp> {
 
   @override
   void dispose() {
+    unawaited(_authStateSubscription?.cancel());
     unawaited(_internetStatusSubscription?.cancel());
     unawaited(_internetConnection?.dispose());
     super.dispose();

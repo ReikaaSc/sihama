@@ -92,6 +92,8 @@ class _ProductFormScreenState extends State<_ProductFormScreen> {
         stock: int.parse(_stockController.text.trim()),
         description: _descriptionController.text.trim(),
         photoBytes: _image!.bytes,
+        createdBy: widget.product?.createdBy,
+        isOwnedByCurrentUser: widget.product?.isOwnedByCurrentUser ?? false,
       ),
     );
   }
@@ -388,6 +390,9 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
                 category: _category,
                 price: int.parse(_priceController.text.trim()),
                 stock: int.parse(_stockController.text.trim()),
+                createdBy: widget.product?.createdBy,
+                isOwnedByCurrentUser:
+                    widget.product?.isOwnedByCurrentUser ?? false,
               ),
             );
           },

@@ -215,11 +215,13 @@ class _MarketCheckoutScreenState extends State<_MarketCheckoutScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Image.memory(
-                            _proof!.bytes,
+                          child: SizedBox(
                             width: 76,
                             height: 64,
-                            fit: BoxFit.cover,
+                            child: Image.memory(
+                              _proof!.bytes,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -490,7 +492,9 @@ class _OrderDetailScreenState extends State<_OrderDetailScreen> {
         }
       }
       if (!mounted) return;
-      if (latestOrder != null) setState(() => _order = latestOrder!);
+      if (latestOrder != null && !_sameOrder(_order, latestOrder)) {
+        setState(() => _order = latestOrder!);
+      }
       _refreshFailed = false;
     } catch (error) {
       if (!mounted || _refreshFailed) return;
@@ -501,6 +505,31 @@ class _OrderDetailScreenState extends State<_OrderDetailScreen> {
     } finally {
       _isRefreshing = false;
     }
+  }
+
+  bool _sameOrder(MarketOrder first, MarketOrder second) =>
+      _sameOrderValue(first.toMap(), second.toMap());
+
+  bool _sameOrderValue(Object? first, Object? second) {
+    if (identical(first, second)) return true;
+    if (first is Map && second is Map) {
+      if (first.length != second.length) return false;
+      for (final key in first.keys) {
+        if (!second.containsKey(key) ||
+            !_sameOrderValue(first[key], second[key])) {
+          return false;
+        }
+      }
+      return true;
+    }
+    if (first is List && second is List) {
+      if (first.length != second.length) return false;
+      for (var index = 0; index < first.length; index++) {
+        if (!_sameOrderValue(first[index], second[index])) return false;
+      }
+      return true;
+    }
+    return first == second;
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:sihama/core/config/supabase_config.dart';
 import 'package:sihama/features/auth/domain/entities/auth_submission_result.dart';
 import 'package:sihama/features/auth/domain/entities/sihama_role.dart';
 import 'package:sihama/features/auth/domain/repositories/auth_repository.dart';
@@ -37,8 +38,37 @@ class SupabaseAuthService implements AuthRepository {
       throw StateError('Verifikasi kata sandi gagal untuk akun ini.');
     }
 
-    await _client.rpc('delete_current_account');
+    await _client.functions.invoke('delete-account');
     await _client.auth.signOut(scope: SignOutScope.local);
+  }
+
+  @override
+  Future<void> requestPasswordReset(String email) async {
+    try {
+      await _client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: SupabaseConfig.authRedirectUrl,
+      );
+    } on AuthException catch (error) {
+      throw AuthFailure(
+        message: error.message,
+        code: error.code,
+        statusCode: error.statusCode,
+      );
+    }
+  }
+
+  @override
+  Future<void> updatePassword(String password) async {
+    try {
+      await _client.auth.updateUser(UserAttributes(password: password));
+    } on AuthException catch (error) {
+      throw AuthFailure(
+        message: error.message,
+        code: error.code,
+        statusCode: error.statusCode,
+      );
+    }
   }
 
   @override
@@ -53,6 +83,7 @@ class SupabaseAuthService implements AuthRepository {
         final response = await _client.auth.signUp(
           email: email,
           password: password,
+          emailRedirectTo: SupabaseConfig.authRedirectUrl,
           data: {'full_name': name.trim()},
         );
         if (response.session == null) {

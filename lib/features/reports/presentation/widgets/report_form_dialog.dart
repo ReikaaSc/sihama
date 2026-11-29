@@ -5,11 +5,13 @@ class _ReportFormDialog extends StatefulWidget {
     required this.report,
     required this.role,
     required this.diagnoses,
+    required this.symptoms,
   });
 
   final CropReport report;
   final SihamaRole role;
   final List<DiagnosisReference> diagnoses;
+  final List<Symptom> symptoms;
 
   @override
   State<_ReportFormDialog> createState() => _ReportFormDialogState();
@@ -29,6 +31,7 @@ class _ReportFormDialogState extends State<_ReportFormDialog> {
   late String _crop = widget.report.crop;
   late String _status = widget.report.status;
   late int? _diagnosisReferenceId = widget.report.diagnosisReferenceId;
+  late final Set<int> _selectedSymptomIds = {...widget.report.symptomIds};
   String? _diagnosis;
 
   bool get _isAdviser => widget.role == SihamaRole.penyuluh;
@@ -99,6 +102,49 @@ class _ReportFormDialogState extends State<_ReportFormDialog> {
                   decoration: _inputDecoration('Gejala tanaman'),
                   validator: _requiredValue,
                 ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Checklist gejala yang terlihat',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+                if (widget.symptoms.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Belum ada referensi gejala untuk dipilih.',
+                        style: TextStyle(color: _muted, fontSize: 12),
+                      ),
+                    ),
+                  )
+                else
+                  ...widget.symptoms.map(
+                    (symptom) => CheckboxListTile(
+                      key: ValueKey('edit-report-symptom-${symptom.id}'),
+                      value: _selectedSymptomIds.contains(symptom.id),
+                      title: Text(
+                        symptom.name,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      activeColor: _green,
+                      onChanged: (selected) {
+                        setState(() {
+                          if (selected == true) {
+                            _selectedSymptomIds.add(symptom.id);
+                          } else {
+                            _selectedSymptomIds.remove(symptom.id);
+                          }
+                        });
+                      },
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 if (_isAdviser) ...[
                   DropdownButtonFormField<int?>(
@@ -196,7 +242,7 @@ class _ReportFormDialogState extends State<_ReportFormDialog> {
                     ? _diagnosisReferenceId
                     : widget.report.diagnosisReferenceId,
                 adviserId: widget.report.adviserId,
-                symptomIds: widget.report.symptomIds,
+                symptomIds: _selectedSymptomIds.toList()..sort(),
                 recommendation: _isAdviser
                     ? _recommendationController.text.trim()
                     : widget.report.recommendation,

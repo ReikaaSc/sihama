@@ -33,6 +33,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isRegistering = false;
   bool _sampleDocumentSelected = false;
   bool _isSubmitting = false;
+  bool _isRequestingPasswordReset = false;
 
   bool get _onlineMode => widget.authService != null;
 
@@ -202,6 +203,17 @@ class _AuthScreenState extends State<AuthScreen> {
                           ? 'Kata sandi minimal 6 karakter.'
                           : null,
                     ),
+                    if (_onlineMode && !_isRegistering)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          key: const ValueKey('auth-forgot-password'),
+                          onPressed: _isRequestingPasswordReset
+                              ? null
+                              : _requestPasswordReset,
+                          child: const Text('Lupa kata sandi?'),
+                        ),
+                      ),
                     const SizedBox(height: 22),
                     FilledButton(
                       onPressed: _isSubmitting ? null : _submit,
@@ -295,6 +307,42 @@ class _AuthScreenState extends State<AuthScreen> {
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _requestPasswordReset() async {
+    final email = _emailController.text.trim();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Masukkan email yang valid terlebih dahulu.')),
+      );
+      return;
+    }
+
+    final service = widget.authService;
+    if (service == null) return;
+    setState(() => _isRequestingPasswordReset = true);
+    try {
+      await service.requestPasswordReset(email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Jika email terdaftar, tautan pemulihan kata sandi telah dikirim.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_authenticationErrorMessage(error)),
+            duration: const Duration(seconds: 7),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isRequestingPasswordReset = false);
     }
   }
 
