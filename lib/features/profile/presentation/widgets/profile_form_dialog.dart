@@ -1,5 +1,6 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Dialog profil mewarisi `StatefulWidget` dan mengomposisikan field sesuai peran.
 class _ProfileFormDialog extends StatefulWidget {
   const _ProfileFormDialog({this.profile, required this.role});
 
@@ -7,9 +8,12 @@ class _ProfileFormDialog extends StatefulWidget {
   final SihamaRole role;
 
   @override
+  /// Membuat state untuk controller dan validasi profil.
   State<_ProfileFormDialog> createState() => _ProfileFormDialogState();
 }
 
+/// Mengelola controller field profil dan membentuk model hasil validasi.
+/// Enkapsulasi menjaga input internal; pewarisan `State` mengikuti Flutter.
 class _ProfileFormDialogState extends State<_ProfileFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(
@@ -37,10 +41,12 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
     text: widget.profile?.legality ?? '',
   );
 
+  /// Menyamakan label peran pelapor dengan istilah yang dipakai form.
   String get _roleLabel =>
       widget.role == SihamaRole.pelapor ? 'Petani' : widget.role.label;
 
   @override
+  /// Melepas seluruh controller ketika dialog ditutup.
   void dispose() {
     _nameController.dispose();
     _regionController.dispose();
@@ -54,6 +60,7 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
   }
 
   @override
+  /// Menampilkan field umum serta field khusus berdasarkan peran pengguna.
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.profile == null ? 'Buat profil' : 'Edit profil'),
@@ -96,6 +103,7 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
                   decoration: _inputDecoration('Alamat'),
                 ),
                 if (widget.role == SihamaRole.penyuluh) ...[
+                  // Field berikut hanya berlaku untuk penyuluh.
                   const SizedBox(height: 12),
                   TextFormField(
                     key: const ValueKey('profile-certification'),
@@ -110,6 +118,7 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
                   ),
                 ],
                 if (widget.role == SihamaRole.mitraToko) ...[
+                  // Field berikut hanya berlaku untuk mitra toko.
                   const SizedBox(height: 12),
                   TextFormField(
                     key: const ValueKey('profile-shop-name'),
@@ -136,6 +145,7 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
         FilledButton(
           onPressed: () {
             if (!_formKey.currentState!.validate()) return;
+            // Salin semua input ke model baru; profil lama mempertahankan ID.
             Navigator.pop(
               context,
               FarmerProfile(
@@ -159,6 +169,7 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
   }
 }
 
+/// Validator top-level untuk field wajib; fungsi ini bukan anggota konsep OOP.
 String? _requiredValue(String? value) {
   return value == null || value.trim().isEmpty
       ? 'Bagian ini wajib diisi.'

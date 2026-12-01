@@ -3,11 +3,18 @@ import 'package:csv/csv.dart';
 import 'package:sihama/core/constants/app_assets.dart';
 import 'package:sihama/shared/models/sihama_models.dart';
 
+/// Memuat konfigurasi dan mengubah CSV dataset menjadi referensi diagnosis.
+/// OOP: enkapsulasi konfigurasi privat; kelas utilitas ini tidak memakai
+/// pewarisan, polimorfisme, atau komposisi objek.
 class DiagnosisDataset {
+  /// Mencegah kelas utilitas ini dibuat sebagai objek.
   const DiagnosisDataset._();
 
+  /// Lokasi aset dataset; konfigurasi statis ini bukan konsep OOP.
   static const assetPath = AppAssets.diagnosisDataset;
 
+  /// Header yang harus tersedia agar data CSV dapat dibaca secara konsisten.
+  /// Field statis privat ini menerapkan enkapsulasi.
   static const _requiredHeaders = [
     'slug',
     'nama',
@@ -20,7 +27,10 @@ class DiagnosisDataset {
     'referensi',
   ];
 
+  /// Memvalidasi struktur CSV lalu memetakan barisnya menjadi referensi.
+  /// Fungsi statis ini mengenkapsulasi proses parsing dataset.
   static List<DiagnosisReference> parse(String source) {
+    // Hilangkan BOM dan seragamkan akhir baris sebelum CSV didekode.
     final normalized = source
         .replaceFirst('\uFEFF', '')
         .replaceAll('\r\n', '\n');
@@ -29,6 +39,7 @@ class DiagnosisDataset {
 
     final headers = rows.first.map((value) => value.toString().trim()).toList();
     final columnIndexes = <String, int>{};
+    // Pemetaan nama kolom membuat urutan kolom dalam sumber CSV tidak mengikat.
     for (final header in _requiredHeaders) {
       final index = headers.indexOf(header);
       if (index < 0) {
@@ -49,6 +60,7 @@ class DiagnosisDataset {
         );
       }
 
+      // Membaca nilai kolom berdasarkan nama header dan merapikan spasinya.
       String value(String header) =>
           row[columnIndexes[header]!].toString().trim();
 
@@ -56,6 +68,7 @@ class DiagnosisDataset {
       if (slug.isEmpty) {
         throw FormatException('Dataset CSV row ${rowNumber + 1} has no slug.');
       }
+      // Slug unik menjadi identitas stabil untuk tiap entri referensi.
       if (!slugs.add(slug)) {
         throw FormatException('Dataset CSV contains duplicate slug "$slug".');
       }

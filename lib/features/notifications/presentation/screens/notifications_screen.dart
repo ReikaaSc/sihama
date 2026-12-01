@@ -1,5 +1,6 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Tab notifikasi mewarisi `StatefulWidget`; callback mengabstraksi navigasi.
 class _NotificationsTab extends StatefulWidget {
   const _NotificationsTab({
     required this.role,
@@ -20,9 +21,12 @@ class _NotificationsTab extends StatefulWidget {
   final ValueChanged<SihamaNotification> onOpenNotification;
 
   @override
+  /// Membuat state yang mengolah tampilan notifikasi.
   State<_NotificationsTab> createState() => _NotificationsTabState();
 }
 
+/// Model tampilan lokal untuk menyatukan isi dan aksi sebuah notifikasi.
+/// Enkapsulasi data melalui properti final; bukan pewarisan/polimorfisme.
 class _SihamaNotificationItem {
   const _SihamaNotificationItem({
     required this.icon,
@@ -41,9 +45,13 @@ class _SihamaNotificationItem {
   final VoidCallback? onTap;
 }
 
+/// Mengolah notifikasi sesuai peran dan merender status pesanan.
+/// Mewarisi siklus hidup Flutter; data sumber diterima melalui komposisi.
 class _NotificationsTabState extends State<_NotificationsTab> {
   @override
+  /// Memfilter notifikasi untuk peran aktif dan menyusun tampilannya.
   Widget build(BuildContext context) {
+    // Aturan cakupan notifikasi berbeda untuk pelapor, penyuluh, dan mitra toko.
     final reporterOrders = widget.orders;
     final trackedOrder = reporterOrders.isEmpty ? null : reporterOrders.first;
     final trackedOrderUnread =

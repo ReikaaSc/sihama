@@ -9,6 +9,8 @@ const _forest = Color(0xFF173F2D);
 const _green = Color(0xFF285E4D);
 const _muted = Color(0xFF68786F);
 
+/// Layar formulir masuk/daftar yang dapat memakai layanan daring atau demo.
+/// OOP: pewarisan dari [StatefulWidget] dan komposisi widget serta repositori.
 class AuthScreen extends StatefulWidget {
   const AuthScreen({
     super.key,
@@ -19,10 +21,13 @@ class AuthScreen extends StatefulWidget {
   final ValueChanged<SihamaRole> onAuthenticated;
   final AuthRepository? authService;
 
+  /// Membuat state yang mengelola input dan alur autentikasi.
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
+/// Mengenkapsulasi input, validasi, dan status proses autentikasi.
+/// OOP: enkapsulasi state dan komposisi kontrol formulir.
 class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
@@ -37,6 +42,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   bool get _onlineMode => widget.authService != null;
 
+  /// Mengisi kredensial contoh hanya ketika aplikasi berjalan dalam mode demo.
   @override
   void initState() {
     super.initState();
@@ -46,6 +52,7 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  /// Melepas seluruh controller agar sumber daya input tidak tertinggal.
   @override
   void dispose() {
     _nameController.dispose();
@@ -55,6 +62,7 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  /// Menyusun formulir dengan bagian yang berubah menurut mode dan tahap akun.
   @override
   Widget build(BuildContext context) {
     final title = _isRegistering ? 'Buat akun SIHAMA' : 'Selamat datang';
@@ -265,6 +273,7 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
+  /// Mengubah peran demo dan mengatur ulang email/dokumen contoh terkait.
   void _selectRole(SihamaRole role) {
     setState(() {
       _role = role;
@@ -273,9 +282,11 @@ class _AuthScreenState extends State<AuthScreen> {
     });
   }
 
+  /// Memvalidasi formulir, memakai demo lokal atau mengirim kredensial ke layanan.
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final service = widget.authService;
+    // Mode demo tidak memanggil jaringan; mode daring mengelola loading dan galat.
     if (service == null) {
       widget.onAuthenticated(_role);
       return;
@@ -310,6 +321,7 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  /// Memvalidasi email lalu meminta tautan pemulihan dari layanan autentikasi.
   Future<void> _requestPasswordReset() async {
     final email = _emailController.text.trim();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
@@ -321,6 +333,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
     final service = widget.authService;
     if (service == null) return;
+    // Cegah permintaan berulang dan beri hasil generik untuk menghindari kebocoran akun.
     setState(() => _isRequestingPasswordReset = true);
     try {
       await service.requestPasswordReset(email);
@@ -346,12 +359,15 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  /// Membuat label formulir dengan gaya konsisten.
   Widget _fieldLabel(String text) => Text(
     text,
     style: const TextStyle(color: _forest, fontWeight: FontWeight.w700),
   );
 }
 
+/// Membentuk dekorasi seragam untuk kolom autentikasi.
+/// Fungsi top-level ini adalah helper tampilan, bukan metode OOP.
 InputDecoration _decoration(String hint) => InputDecoration(
   hintText: hint,
   filled: true,
@@ -372,9 +388,12 @@ InputDecoration _decoration(String hint) => InputDecoration(
   ),
 );
 
+/// Validator top-level untuk input wajib; bukan metode OOP.
 String? _required(String? value) =>
     value == null || value.trim().isEmpty ? 'Bagian ini wajib diisi.' : null;
 
+/// Menerjemahkan kode galat autentikasi ke pesan yang dapat dipahami pengguna.
+/// Fungsi top-level ini adalah pemetaan utilitas, bukan metode OOP.
 String _authenticationErrorMessage(Object error) {
   if (error is AuthFailure) {
     final code = error.code?.toLowerCase();

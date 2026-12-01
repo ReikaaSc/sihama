@@ -5,14 +5,19 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
 import 'package:sihama/features/diagnosis/data/datasources/diagnosis_dataset.dart';
+import 'package:sihama/features/diagnosis/domain/preliminary_diagnosis.dart';
 import 'package:sihama/shared/domain/repositories/sihama_repository.dart';
 import 'package:sihama/shared/models/sihama_models.dart';
 
+/// Implementasi SQLite lokal untuk repositori utama dan percakapan SIHAMA.
+/// OOP: mengimplementasikan abstraksi repositori dan memungkinkan polimorfisme.
 class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   SihamaDatabase();
 
   Database? _database;
 
+  /// Membuka basis data sekali dan menjalankan pembuatan atau migrasi skema.
+  /// Blok migrasi bertahap menjaga data lama saat versi skema dinaikkan.
   Future<Database> get _db async {
     if (_database != null) return _database!;
 
@@ -21,6 +26,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
       databasePath,
       version: 13,
       onCreate: (db, version) async {
+        // Bentuk skema lokal beserta data awal yang dipakai untuk demo.
         await db.execute('''
           CREATE TABLE reports (
             id TEXT PRIMARY KEY,
@@ -113,6 +119,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
         await _migrateOrderItems(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
+        // Terapkan tiap perubahan hanya pada versi lama yang belum memilikinya.
         if (oldVersion < 2) {
           await db.execute(
             'ALTER TABLE products ADD COLUMN stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0)',
@@ -200,11 +207,13 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Memastikan basis data dan skemanya sudah tersedia.
   Future<void> initialize() async {
     await _db;
   }
 
   @override
+  /// Mengambil laporan beserta gejala dan indikasi awal yang dihitung dari dataset.
   Future<List<CropReport>> getReports() async {
     final database = await _db;
     final rows = await database.query('reports', orderBy: 'date DESC');
@@ -215,14 +224,25 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
           .putIfAbsent(row['report_id']! as String, () => [])
           .add(row['symptom_id']! as int);
     }
+    // Indikasi merupakan hasil turunan dari relasi gejala dan referensi, bukan kolom tersimpan.
+    final references = await getDiagnosisReferences();
+    final symptoms = await getSymptoms();
     return rows.map((row) {
       final values = Map<String, Object?>.from(row)
         ..['symptom_ids'] = symptomIds[row['id']] ?? const <int>[];
-      return CropReport.fromMap(values);
+      final report = CropReport.fromMap(values);
+      return report.copyWith(
+        preliminaryIndications: preliminaryIndications(
+          selectedSymptomIds: report.symptomIds,
+          symptoms: symptoms,
+          references: references,
+        ),
+      );
     }).toList();
   }
 
   @override
+  /// Menyimpan laporan, relasi gejala, dan notifikasi dalam satu transaksi.
   Future<void> createReport(CropReport report) async {
     final database = await _db;
     final existing = await database.query(
@@ -250,6 +270,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Memperbarui laporan serta mengganti relasi gejalanya secara atomik.
   Future<void> updateReport(CropReport report) async {
     final database = await _db;
     await database.transaction((txn) async {
@@ -280,6 +301,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Mengambil pesan satu laporan menurut urutan waktu kirim.
   Future<List<ChatMessage>> getChatMessages(String reportId) async {
     final rows = await (await _db).query(
       'chat_messages',
@@ -291,6 +313,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Menyimpan pesan setelah mengabaikan teks kosong dan merapikan spasi.
   Future<void> addChatMessage(ChatMessage message) async {
     final text = message.text.trim();
     if (text.isEmpty) return;
@@ -307,6 +330,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Menghapus laporan berdasarkan ID dan memastikan tepat satu baris terhapus.
   Future<void> deleteReport(String id) async {
     final deleted = await (await _db).delete(
       'reports',
@@ -317,6 +341,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Mengambil daftar gejala dengan urutan nama yang tidak peka huruf besar-kecil.
   Future<List<Symptom>> getSymptoms() async {
     final rows = await (await _db).query(
       'symptoms',
@@ -326,6 +351,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Mengambil referensi penyakit beserta ID gejala dan obat terkait.
   Future<List<DiagnosisReference>> getDiagnosisReferences() async {
     final database = await _db;
     final rows = await database.rawQuery('''
@@ -358,6 +384,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Menambahkan referensi dan menyelaraskan relasi penyakitnya dalam transaksi.
   Future<void> createDiagnosisReference(DiagnosisReference reference) async {
     final database = await _db;
     await database.transaction((txn) async {
@@ -367,6 +394,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Memperbarui referensi diagnosis dan menyegarkan relasi penyakitnya.
   Future<void> updateDiagnosisReference(DiagnosisReference reference) async {
     final database = await _db;
     await database.transaction((txn) async {
@@ -382,6 +410,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Menghapus referensi diagnosis beserta data penyakit terkait berdasarkan slug.
   Future<void> deleteDiagnosisReference(String slug) async {
     final deleted = await (await _db).delete(
       'diagnosis_references',
@@ -397,6 +426,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Mengambil produk dan menambahkan metadata kepemilikan lokal.
   Future<List<MarketProduct>> getProducts() async {
     final rows = await (await _db).query(
       'products',
@@ -414,11 +444,13 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Menyimpan produk baru dan mengembalikan ID SQLite yang terbentuk.
   Future<int> createProduct(MarketProduct product) async {
     return (await _db).insert('products', product.toMap());
   }
 
   @override
+  /// Memperbarui produk yang harus memiliki ID tersimpan.
   Future<void> updateProduct(MarketProduct product) async {
     final id = product.id;
     if (id == null) throw ArgumentError.value(id, 'product.id');
@@ -432,6 +464,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Menghapus produk berdasarkan ID.
   Future<void> deleteProduct(int id) async {
     final deleted = await (await _db).delete(
       'products',
@@ -442,6 +475,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Mengambil pesanan dan menggabungkan item dari tabel relasi.
   Future<List<MarketOrder>> getOrders() async {
     final database = await _db;
     final rows = await database.query('market_orders', orderBy: 'date DESC');
@@ -472,6 +506,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Memvalidasi laporan dan stok, lalu menyimpan pesanan beserta itemnya atomik.
   Future<void> createOrder(MarketOrder order) async {
     if (order.items.isEmpty) {
       throw ArgumentError.value(order.items, 'order.items');
@@ -509,6 +544,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
           );
         }
       }
+      // Pembaruan stok dan penyimpanan pesanan berada dalam transaksi yang sama.
       await txn.insert('market_orders', order.toMap());
       for (final item in order.items) {
         await txn.insert('order_items', {
@@ -529,6 +565,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Memvalidasi transisi status dan mengembalikan stok saat pesanan dibatalkan.
   Future<void> updateOrder(MarketOrder order) async {
     final db = await _db;
     await db.transaction((txn) async {
@@ -570,6 +607,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Mengambil profil utama dan detail tambahan sesuai peran pengguna.
   Future<FarmerProfile?> getProfile() async {
     final database = await _db;
     final rows = await database.query(
@@ -608,6 +646,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Menyimpan profil utama lalu detail spesifik perannya.
   Future<void> createProfile(FarmerProfile profile) async {
     final database = await _db;
     await database.insert('farmer_profiles', _farmerProfileValues(profile));
@@ -615,6 +654,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Memperbarui profil utama dan menyimpan detail spesifik peran.
   Future<void> updateProfile(FarmerProfile profile) async {
     final changed = await (await _db).update(
       'farmer_profiles',
@@ -627,6 +667,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Menghapus profil berdasarkan ID.
   Future<void> deleteProfile(int id) async {
     final deleted = await (await _db).delete(
       'farmer_profiles',
@@ -636,6 +677,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     _requireUpdated(deleted, 'Profil');
   }
 
+  /// Memetakan atribut umum profil ke kolom tabel utama.
   static Map<String, Object?> _farmerProfileValues(FarmerProfile profile) => {
     'id': profile.id,
     'name': profile.name,
@@ -645,6 +687,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     'address': profile.address,
   };
 
+  /// Menyimpan kolom tambahan pada tabel yang sesuai dengan peran profil.
   static Future<void> _saveRoleProfile(
     DatabaseExecutor db,
     FarmerProfile profile,
@@ -665,6 +708,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Mengambil notifikasi yang ditujukan untuk peran profil lokal.
   Future<List<SihamaNotification>> getNotifications() async {
     final database = await _db;
     final profiles = await database.query(
@@ -702,6 +746,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
   }
 
   @override
+  /// Menandai notifikasi sebagai sudah dibaca.
   Future<void> markNotificationRead(int id) async {
     final changed = await (await _db).update(
       'notifications',
@@ -712,12 +757,14 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     _requireUpdated(changed, 'Notifikasi');
   }
 
+  /// Memastikan operasi yang seharusnya mengubah satu baris berhasil.
   void _requireUpdated(int count, String entity) {
     if (count != 1) {
       throw StateError('$entity tidak ditemukan atau sudah dihapus.');
     }
   }
 
+  // Konfigurasi SQL skema lokal; deklarasi ini bukan konsep OOP.
   static const _marketOrdersTable = '''
     CREATE TABLE market_orders (
       id TEXT PRIMARY KEY,
@@ -854,6 +901,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     )
   ''';
 
+  /// Membuat tabel relasi dan detail yang melengkapi entitas utama SIHAMA.
   static Future<void> _createErdTables(DatabaseExecutor db) async {
     await db.execute(_diseasesTable);
     await db.execute(_symptomsTable);
@@ -866,15 +914,19 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     await db.execute(_notificationsTable);
   }
 
-  static Map<String, Object?> _reportValues(CropReport report) =>
-      report.toMap()..remove('symptom_ids');
+  /// Menghapus data turunan yang tidak disimpan sebagai kolom laporan.
+  static Map<String, Object?> _reportValues(CropReport report) => report.toMap()
+    ..remove('symptom_ids')
+    ..remove('preliminary_indications');
 
+  /// Menyisihkan ID dan daftar relasi sebelum menyimpan kolom referensi.
   static Map<String, Object?> _diagnosisValues(DiagnosisReference reference) =>
       reference.toMap()
         ..remove('id')
         ..remove('symptom_ids')
         ..remove('medicine_ids');
 
+  /// Menyelaraskan seluruh penyakit dari referensi lama ke skema relasional.
   static Future<void> _syncDiseases(DatabaseExecutor db) async {
     final rows = await db.query('diagnosis_references');
     for (final row in rows) {
@@ -882,6 +934,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     }
   }
 
+  /// Memperbarui penyakit serta membangun ulang relasi gejala dan obatnya.
   static Future<void> _syncDisease(
     DatabaseExecutor db,
     DiagnosisReference reference,
@@ -906,6 +959,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
       limit: 1,
     );
     late final int diseaseId;
+    // Pertahankan identitas penyakit yang sudah ada; buat baris bila baru.
     if (diseaseRows.isEmpty) {
       diseaseId = await db.insert('diseases', diseaseValues);
     } else {
@@ -922,6 +976,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
       where: 'disease_id = ?',
       whereArgs: [diseaseId],
     );
+    // Nama gejala dari dataset dihubungkan kembali dengan ID tabel gejala.
     for (final symptomName in _splitSymptoms(reference.firstSymptoms)) {
       await db.insert('symptoms', {
         'name': symptomName,
@@ -951,6 +1006,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     }
   }
 
+  /// Memecah teks gejala, membuang entri kosong, dan menghilangkan duplikasi.
   static List<String> _splitSymptoms(String value) => value
       .split(RegExp(r'[;\n,]+'))
       .map((symptom) => symptom.trim())
@@ -958,6 +1014,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
       .toSet()
       .toList();
 
+  /// Mengisi relasi gejala laporan lama dengan mencocokkan nama gejala.
   static Future<void> _migrateReportSymptoms(DatabaseExecutor db) async {
     final reports = await db.query('reports');
     final symptoms = await db.query('symptoms');
@@ -977,6 +1034,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     }
   }
 
+  /// Memindahkan item pesanan lama ke tabel relasi dan menjaga ID produk valid.
   static Future<void> _migrateOrderItems(DatabaseExecutor db) async {
     final orders = await db.query('market_orders');
     final products = await db.query('products', columns: ['id']);
@@ -998,6 +1056,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     }
   }
 
+  /// Membuat notifikasi baru bagi pelapor dan penyuluh untuk laporan.
   static Future<void> _addReportNotifications(
     DatabaseExecutor db,
     CropReport report,
@@ -1020,6 +1079,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     });
   }
 
+  /// Membuat notifikasi pesanan bagi pelapor dan mitra toko.
   static Future<void> _addOrderNotifications(
     DatabaseExecutor db,
     MarketOrder order,
@@ -1037,6 +1097,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     }
   }
 
+  /// Mengisi tabel referensi diagnosis dari aset dataset aplikasi.
   static Future<void> _seedDiagnosisReferences(
     DatabaseExecutor executor,
   ) async {
@@ -1053,6 +1114,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     await batch.commit(noResult: true);
   }
 
+  /// Memigrasikan referensi lama sambil mempertahankan teks yang telah disunting.
   static Future<void> _migrateDiagnosisReferences(Database db) async {
     final oldRows = await db.query('diagnosis_references');
     final source = await rootBundle.loadString(DiagnosisDataset.assetPath);
@@ -1068,6 +1130,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     await db.execute(_diagnosisReferencesTable);
     await db.execute(_diagnosisReferencesIndex);
 
+    // Slug yang dikenal memakai terjemahan dataset terbaru; entri lain dipertahankan.
     final batch = db.batch();
     for (final row in oldRows) {
       final slug = row['slug']! as String;
@@ -1084,6 +1147,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     await db.execute('DROP TABLE diagnosis_references_legacy');
   }
 
+  /// Mengonversi kolom berbahasa asing dari skema referensi lama.
   static DiagnosisReference _referenceFromLegacyMap(Map<String, Object?> map) {
     final englishName = (map['name_en'] as String?) ?? '';
     return DiagnosisReference(
@@ -1101,6 +1165,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     );
   }
 
+  /// Menerjemahkan kategori lama; kategori yang tidak dikenal tetap dipertahankan.
   static String _translateLegacyCategory(String category) => switch (category) {
     'Krankheiten / Pilzbefall' => 'Penyakit / jamur',
     'Schaedlinge' => 'Hama',
@@ -1117,6 +1182,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     _ => category,
   };
 
+  /// Menambahkan percakapan contoh saat basis data lokal pertama kali dibuat.
   static void _addSampleChatMessages(Batch batch) {
     batch.insert('chat_messages', {
       'report_id': 'SIH-240618',
@@ -1141,6 +1207,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     });
   }
 
+  /// Menambahkan pesanan contoh untuk mengisi basis data lokal awal.
   static void _addSampleOrders(Batch batch) {
     final samples = [
       (
@@ -1222,6 +1289,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     }
   }
 
+  /// Memeriksa apakah perubahan status pesanan diizinkan oleh alur bisnis.
   static bool _canTransitionOrder(String current, String next) {
     if (current == next) return true;
     if (next == 'Dibatalkan') {

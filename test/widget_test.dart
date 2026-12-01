@@ -11,22 +11,27 @@ import 'package:sihama/features/auth/domain/repositories/auth_repository.dart';
 import 'package:sihama/features/auth/presentation/screens/auth_screen.dart';
 import 'package:sihama/features/auth/presentation/screens/password_recovery_screen.dart';
 import 'package:sihama/features/diagnosis/data/datasources/diagnosis_dataset.dart';
+import 'package:sihama/features/diagnosis/domain/preliminary_diagnosis.dart';
 import 'package:sihama/features/reports/data/datasources/report_image.dart';
 import 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 import 'package:sihama/shared/domain/repositories/sihama_repository.dart';
 import 'package:sihama/shared/models/sihama_models.dart';
 
 void main() {
+  // Pengujian widget/fungsional: auth screen shows logo and validates email before signup.
   testWidgets('auth screen shows logo and validates email before signup', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     await tester.pumpWidget(
       MaterialApp(home: AuthScreen(onAuthenticated: (_) {})),
     );
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.byType(Image), findsOneWidget);
     final registrationToggle = find.text('Belum punya akun? Daftar');
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.ensureVisible(registrationToggle);
     await tester.tap(registrationToggle);
     await tester.pumpAndSettle();
@@ -40,9 +45,11 @@ void main() {
     expect(find.text('Masukkan alamat email yang valid.'), findsOneWidget);
   });
 
+  // Pengujian widget/fungsional: signed-in users can request a password recovery email.
   testWidgets('signed-in users can request a password recovery email', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final authRepository = _MemoryAuthRepository();
     await tester.pumpWidget(
       MaterialApp(
@@ -52,12 +59,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final emailField = find.byType(TextFormField).at(0);
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.enterText(emailField, 'pelapor@example.id');
     final recoveryButton = find.byKey(const ValueKey('auth-forgot-password'));
     await tester.ensureVisible(recoveryButton);
     await tester.tap(recoveryButton);
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(authRepository.passwordResetEmails, ['pelapor@example.id']);
     expect(
       find.text(
@@ -67,9 +76,11 @@ void main() {
     );
   });
 
+  // Pengujian widget/fungsional: password recovery requires matching new passwords.
   testWidgets('password recovery requires matching new passwords', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final authRepository = _MemoryAuthRepository();
     var completed = false;
     await tester.pumpWidget(
@@ -85,6 +96,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.enterText(
       find.byKey(const ValueKey('recovery-password')),
       'new-pass-123',
@@ -96,6 +108,7 @@ void main() {
     final saveButton = find.widgetWithText(FilledButton, 'Simpan kata sandi');
     await tester.tap(saveButton);
     await tester.pumpAndSettle();
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Konfirmasi kata sandi tidak cocok.'), findsOneWidget);
     expect(completed, isFalse);
 
@@ -110,13 +123,16 @@ void main() {
     expect(completed, isTrue);
   });
 
+  // Pengujian widget/fungsional: diagnosis dataset parses all bundled records.
   testWidgets('diagnosis dataset parses all bundled records', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final references = await tester.runAsync(() async {
       final source = await rootBundle.loadString(DiagnosisDataset.assetPath);
       return DiagnosisDataset.parse(source);
     });
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(references, isNotNull);
     final dataset = references!;
     final aphids = dataset.singleWhere(
@@ -130,9 +146,76 @@ void main() {
     expect(dataset.map((reference) => reference.slug).toSet(), hasLength(79));
   });
 
+  // Pengujian widget/fungsional: initial symptoms rank matching indications and skip unmatched data.
+  test(
+    'initial symptoms rank matching indications and skip unmatched data',
+    () {
+      // Persiapan: menyiapkan data, repository, atau keadaan widget.
+      const symptoms = [
+        Symptom(id: 1, name: 'Daun menguning'),
+        Symptom(id: 2, name: 'Bercak cokelat'),
+        Symptom(id: 3, name: 'Gejala tidak dikenal'),
+      ];
+      const references = [
+        DiagnosisReference(
+          slug: 'disease-a',
+          name: 'Penyakit A',
+          category: 'Penyakit',
+          shortDescription: '',
+          affectedPlantParts: '',
+          growthPhase: '',
+          firstSymptoms: 'Daun menguning; Bercak cokelat',
+          typicalCauses: '',
+          moreInfo: '',
+          symptomIds: [1, 2],
+        ),
+        DiagnosisReference(
+          slug: 'disease-b',
+          name: 'Penyakit B',
+          category: 'Penyakit',
+          shortDescription: '',
+          affectedPlantParts: '',
+          growthPhase: '',
+          firstSymptoms: 'Daun menguning',
+          typicalCauses: '',
+          moreInfo: '',
+          symptomIds: [1],
+        ),
+      ];
+
+      // Aserti: memvalidasi hasil yang diharapkan.
+      expect(
+        preliminaryIndications(
+          selectedSymptomIds: [1, 2],
+          symptoms: symptoms,
+          references: references,
+        ),
+        ['Penyakit A'],
+      );
+      expect(
+        preliminaryIndications(
+          selectedSymptomIds: [3],
+          symptoms: symptoms,
+          references: references,
+        ),
+        isEmpty,
+      );
+      expect(
+        preliminaryIndications(
+          selectedSymptomIds: [],
+          symptoms: symptoms,
+          references: references,
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  // Pengujian widget/fungsional: adviser can add a persistent diagnosis reference.
   testWidgets('adviser can add a persistent diagnosis reference', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final repository = _MemoryRepository();
     await tester.pumpWidget(
       MaterialApp(
@@ -140,6 +223,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.tap(find.text('Basis Data'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tambah referensi'));
@@ -152,13 +236,16 @@ void main() {
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(repository.diagnosisReferences.single.name, 'Embun tepung');
     expect(find.text('Embun tepung'), findsOneWidget);
   });
 
+  // Pengujian widget/fungsional: diagnosis dropdown searches symptoms and shows matching onset.
   testWidgets('diagnosis dropdown searches symptoms and shows matching onset', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final repository = _MemoryRepository();
     repository.diagnosisReferences.addAll(const [
       DiagnosisReference(
@@ -191,6 +278,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.tap(find.text('Padi sawah - Petak Utara'));
     await tester.pumpAndSettle();
 
@@ -204,6 +292,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Antraknosa'), findsOneWidget);
     expect(find.text('Kutu daun'), findsNothing);
     await tester.tap(find.text('Antraknosa'));
@@ -233,9 +322,11 @@ void main() {
     );
   });
 
+  // Pengujian widget/fungsional: reporter can search and select dataset initial symptoms.
   testWidgets('reporter can search and select dataset initial symptoms', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final repository = _MemoryRepository();
     repository.diagnosisReferences.addAll(const [
       DiagnosisReference(
@@ -265,6 +356,7 @@ void main() {
 
     await tester.pumpWidget(SihamaApp(repository: repository));
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
@@ -278,6 +370,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Daun menguning di ujung.'), findsOneWidget);
     expect(find.text('Bercak cokelat cekung pada daun'), findsNothing);
     expect(find.text('Kelompok serangga kecil di ujung tunas.'), findsNothing);
@@ -288,9 +381,11 @@ void main() {
     expect(find.text('Daun menguning di ujung.'), findsOneWidget);
   });
 
+  // Pengujian widget/fungsional: diagnosis detail stays left aligned on narrow screens.
   testWidgets('diagnosis detail stays left aligned on narrow screens', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     final repository = _MemoryRepository();
@@ -315,6 +410,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.tap(find.text('Basis Data'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Agas jamur (lalat hitam media tanam)'));
@@ -324,6 +420,7 @@ void main() {
       find.text('Bagian tanaman terdampak'),
     );
     final valuePosition = tester.getTopLeft(find.text('Rambut akar'));
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect((labelPosition.dx - valuePosition.dx).abs(), lessThan(20));
     expect(tester.takeException(), isNull);
 
@@ -331,7 +428,9 @@ void main() {
     tester.view.resetDevicePixelRatio();
   });
 
+  // Pengujian widget/fungsional: report image validation accepts only supported image formats.
   test('report image validation accepts only supported image formats', () {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final png = ReportImage(name: 'plant.PNG', bytes: _samplePng);
     final jpeg = ReportImage(
       name: 'plant.jpeg',
@@ -342,6 +441,7 @@ void main() {
       bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]),
     );
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(validateReportImage(png), isNull);
     expect(validateReportImage(jpeg), isNull);
     expect(validateReportImage(jpg), isNull);
@@ -378,7 +478,9 @@ void main() {
     );
   });
 
+  // Pengujian widget/fungsional: report image bytes survive the repository map conversion.
   test('report image bytes survive the repository map conversion', () {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final report = CropReport(
       id: 'L-1001',
       crop: 'Padi',
@@ -390,10 +492,13 @@ void main() {
     );
 
     final restored = CropReport.fromMap(report.toMap());
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(restored.photoBytes, orderedEquals(_samplePng));
   });
 
+  // Pengujian widget/fungsional: market order map conversion preserves item details and total.
   test('market order map conversion preserves item details and total', () {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final order = MarketOrder(
       id: 'P-1001',
       customerName: 'Budi Santoso',
@@ -413,6 +518,7 @@ void main() {
 
     final restored = MarketOrder.fromMap(order.toMap());
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(restored.id, order.id);
     expect(restored.status, 'Dipesan');
     expect(restored.customerPhone, '08123456789');
@@ -429,7 +535,9 @@ void main() {
     expect(restoredOldOrder.deliveryAddress, isEmpty);
   });
 
+  // Pengujian widget/fungsional: diagnosis reference map conversion preserves medicine relations.
   test('diagnosis reference map conversion preserves medicine relations', () {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     const reference = DiagnosisReference(
       slug: 'antraknosa',
       name: 'Antraknosa',
@@ -446,19 +554,24 @@ void main() {
 
     final restored = DiagnosisReference.fromMap(reference.toMap());
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(restored.medicineIds, [2, 5]);
     expect(restored.symptomIds, [4, 8]);
   });
 
+  // Pengujian widget/fungsional: SIHAMA navigation opens the requested sections.
   testWidgets('SIHAMA navigation opens the requested sections', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     await tester.pumpWidget(SihamaApp(repository: _MemoryRepository()));
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Budi Santoso'), findsOneWidget);
     expect(find.text('Laporan Terakhir'), findsOneWidget);
     expect(find.text('Buat Laporan Sekarang'), findsOneWidget);
@@ -524,11 +637,14 @@ void main() {
     expect(find.text('Budi Santoso'), findsOneWidget);
   });
 
+  // Pengujian widget/fungsional: reporter sees report status as read-only when editing.
   testWidgets('reporter sees report status as read-only when editing', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     await tester.pumpWidget(SihamaApp(repository: _MemoryRepository()));
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
@@ -539,15 +655,19 @@ void main() {
     await tester.tap(find.text('Ubah Gejala'));
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Status laporan'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
   });
 
+  // Pengujian widget/fungsional: chat composer hides the unavailable attachment action.
   testWidgets('chat composer hides the unavailable attachment action', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     await tester.pumpWidget(SihamaApp(repository: _MemoryRepository()));
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
@@ -558,6 +678,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Tulis pesan...'), findsOneWidget);
     expect(find.byIcon(Icons.add_photo_alternate_outlined), findsNothing);
     expect(find.text('Ubah gejala'), findsNothing);
@@ -568,10 +689,12 @@ void main() {
     expect(find.textContaining('Pesan gagal disimpan'), findsNothing);
   });
 
+  // Pengujian widget/fungsional: all roles show account identity and data-backed notifications.
   testWidgets('all roles show account identity and data-backed notifications', (
     WidgetTester tester,
   ) async {
     for (final role in SihamaRole.values) {
+      // Persiapan: menyiapkan data, repository, atau keadaan widget.
       final repository = _MemoryRepository()
         ..profile = null
         ..orders.clear();
@@ -600,8 +723,10 @@ void main() {
       await tester.pumpAndSettle();
 
       if (role == SihamaRole.pelapor) {
+        // Aserti: memvalidasi hasil yang diharapkan.
         expect(find.text('Nama Akun Aktual'), findsOneWidget);
       }
+      // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
       await tester.tap(find.text('Notifikasi').last);
       await tester.pumpAndSettle();
       expect(find.text('L-1042'), findsNothing);
@@ -621,10 +746,12 @@ void main() {
     }
   });
 
+  // Pengujian widget/fungsional: role-specific profile fields are saved for advisers and shops.
   testWidgets('role-specific profile fields are saved for advisers and shops', (
     WidgetTester tester,
   ) async {
     for (final role in [SihamaRole.penyuluh, SihamaRole.mitraToko]) {
+      // Persiapan: menyiapkan data, repository, atau keadaan widget.
       final repository = _MemoryRepository()..profile = null;
       await tester.pumpWidget(
         MaterialApp(
@@ -637,6 +764,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
       final createProfileButton = find.ancestor(
@@ -684,6 +812,7 @@ void main() {
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
 
+      // Aserti: memvalidasi hasil yang diharapkan.
       expect(repository.profile?.name, 'Nama ${role.label}');
       if (role == SihamaRole.penyuluh) {
         expect(repository.profile?.certification, 'SERT-123');
@@ -697,9 +826,11 @@ void main() {
     }
   });
 
+  // Pengujian widget/fungsional: registered name replaces the default profile name.
   testWidgets('registered name replaces the default profile name', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final repository = _MemoryRepository()
       ..profile = const FarmerProfile(
         name: 'Pengguna SIHAMA',
@@ -718,16 +849,20 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.tap(find.text('Profil').last);
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Abian Terdaftar'), findsOneWidget);
     expect(find.text('Pengguna SIHAMA'), findsNothing);
   });
 
+  // Pengujian widget/fungsional: refreshes shared account data every five seconds.
   testWidgets('refreshes shared account data every five seconds', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final repository = _MemoryRepository();
     await tester.pumpWidget(
       MaterialApp(
@@ -735,6 +870,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(repository.reportReadCount, 1);
 
     await tester.pump(const Duration(seconds: 5));
@@ -742,10 +878,12 @@ void main() {
     expect(repository.reportReadCount, greaterThan(1));
   });
 
+  // Pengujian widget/fungsional: all account roles can open account deletion.
   testWidgets('all account roles can open account deletion', (
     WidgetTester tester,
   ) async {
     for (final role in SihamaRole.values) {
+      // Persiapan: menyiapkan data, repository, atau keadaan widget.
       await tester.pumpWidget(
         MaterialApp(
           home: SihamaShell(
@@ -757,6 +895,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
       await tester.tap(find.text('Profil').last);
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -765,13 +904,16 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
 
+      // Aserti: memvalidasi hasil yang diharapkan.
       expect(find.text('Hapus akun'), findsOneWidget);
     }
   });
 
+  // Pengujian widget/fungsional: account deletion requires two confirmations, password, and five seconds.
   testWidgets(
     'account deletion requires two confirmations, password, and five seconds',
     (WidgetTester tester) async {
+      // Persiapan: menyiapkan data, repository, atau keadaan widget.
       final repository = _MemoryRepository();
       var logoutCalled = false;
       await tester.pumpWidget(
@@ -785,6 +927,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
       await tester.tap(find.text('Profil').last);
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -794,6 +937,7 @@ void main() {
       );
       await tester.tap(find.text('Hapus akun'));
       await tester.pumpAndSettle();
+      // Aserti: memvalidasi hasil yang diharapkan.
       expect(find.text('Langkah 1 dari 2'), findsOneWidget);
 
       await tester.tap(find.text('Lanjutkan'));
@@ -824,11 +968,14 @@ void main() {
     },
   );
 
+  // Pengujian widget/fungsional: product search filters by name, category, and clears.
   testWidgets('product search filters by name, category, and clears', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     await tester.pumpWidget(SihamaApp(repository: _MemoryRepository()));
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.tap(find.text('Mitra Toko'));
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
@@ -839,6 +986,7 @@ void main() {
     final search = find.byKey(const ValueKey('market-product-search'));
     await tester.enterText(search, '  fungisida  ');
     await tester.pumpAndSettle();
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Score 250 EC'), findsOneWidget);
     expect(find.text('Kocide 54 WDG'), findsNothing);
 
@@ -852,9 +1000,11 @@ void main() {
     expect(find.text('Nordox 56 WP'), findsOneWidget);
   });
 
+  // Pengujian widget/fungsional: shop management list excludes products owned by other shops.
   testWidgets('shop management list excludes products owned by other shops', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final repository = _MemoryRepository();
     final otherShopProduct = repository.products.first;
     repository.products[0] = MarketProduct(
@@ -872,16 +1022,20 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.tap(find.text('Produk'));
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Kocide 54 WDG'), findsNothing);
     expect(find.text('Nordox 56 WP'), findsOneWidget);
   });
 
+  // Pengujian widget/fungsional: checkout cart cannot mix products from different shops.
   testWidgets('checkout cart cannot mix products from different shops', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final repository = _MemoryRepository();
     final report = repository.reports.first;
     repository.reports[0] = report.copyWith(status: 'Selesai Ditinjau');
@@ -897,6 +1051,7 @@ void main() {
 
     await tester.pumpWidget(SihamaApp(repository: repository));
     await tester.pumpAndSettle();
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
@@ -916,6 +1071,7 @@ void main() {
     await tester.tap(secondShopProduct);
     await tester.pumpAndSettle();
 
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(
       find.text('Satu pesanan hanya dapat berisi produk dari satu toko.'),
       findsOneWidget,
@@ -923,9 +1079,11 @@ void main() {
     expect(find.textContaining('Lanjutkan pesanan (1)'), findsOneWidget);
   });
 
+  // Pengujian widget/fungsional: AgriMarket groups diagnosis recommendations and tracks quantity.
   testWidgets(
     'AgriMarket groups diagnosis recommendations and tracks quantity',
     (WidgetTester tester) async {
+      // Persiapan: menyiapkan data, repository, atau keadaan widget.
       final repository = _MemoryRepository();
       final report = repository.reports.first;
       repository.reports[0] = CropReport(
@@ -940,12 +1098,14 @@ void main() {
 
       await tester.pumpWidget(SihamaApp(repository: repository));
       await tester.pumpAndSettle();
+      // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
       await tester.ensureVisible(find.text('Masuk'));
       await tester.tap(find.text('Masuk'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('AgriMarket'));
       await tester.pumpAndSettle();
 
+      // Aserti: memvalidasi hasil yang diharapkan.
       expect(find.text('Direkomendasikan'), findsNWidgets(2));
       expect(find.text('Nordox 56 WP'), findsOneWidget);
       expect(
@@ -969,9 +1129,11 @@ void main() {
     },
   );
 
+  // Pengujian widget/fungsional: Mitra Toko can create, edit, and delete products.
   testWidgets('Mitra Toko can create, edit, and delete products', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final repository = _MemoryRepository();
     var productImagePicked = false;
     await tester.pumpWidget(
@@ -985,12 +1147,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.tap(find.text('Mitra Toko'));
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Produk'));
     await tester.pumpAndSettle();
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Produk & Stok'), findsOneWidget);
 
     await tester.tap(find.text('Tambah produk'));
@@ -1058,9 +1222,11 @@ void main() {
     expect(find.text('Z-Pupuk diperbarui'), findsNothing);
   });
 
+  // Pengujian widget/fungsional: Penyuluh can access reports, disease references, and notifications.
   testWidgets(
     'Penyuluh can access reports, disease references, and notifications',
     (WidgetTester tester) async {
+      // Persiapan: menyiapkan data, repository, atau keadaan widget.
       final repository = _MemoryRepository();
       repository.notifications.add(
         SihamaNotification(
@@ -1081,10 +1247,12 @@ void main() {
       await tester.pumpWidget(SihamaApp(repository: repository));
       await tester.pumpAndSettle();
 
+      // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
       await tester.tap(find.text('Penyuluh'));
       await tester.ensureVisible(find.text('Masuk'));
       await tester.tap(find.text('Masuk'));
       await tester.pumpAndSettle();
+      // Aserti: memvalidasi hasil yang diharapkan.
       expect(find.text('Laporan Masuk'), findsWidgets);
 
       await tester.tap(find.text('Basis Data'));
@@ -1102,9 +1270,11 @@ void main() {
     },
   );
 
+  // Pengujian widget/fungsional: reviewed report unlocks checkout and shop order processing.
   testWidgets('reviewed report unlocks checkout and shop order processing', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final repository = _MemoryRepository();
     final report = repository.reports.first;
     repository.reports[0] = CropReport(
@@ -1125,6 +1295,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
@@ -1134,6 +1305,7 @@ void main() {
     await tester.ensureVisible(addToCart);
     await tester.tap(addToCart);
     await tester.pumpAndSettle();
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.byType(AlertDialog), findsNothing);
     await tester.tap(find.textContaining('Lanjutkan pesanan'));
     await tester.pumpAndSettle();
@@ -1204,9 +1376,11 @@ void main() {
     );
   });
 
+  // Pengujian widget/fungsional: submitting a report adds it to history.
   testWidgets('submitting a report adds it to history', (
     WidgetTester tester,
   ) async {
+    // Persiapan: menyiapkan data, repository, atau keadaan widget.
     final repository = _MemoryRepository();
     final existingReportCount = repository.reports.length;
     repository.reportCreateDelay = const Duration(seconds: 1);
@@ -1232,11 +1406,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Aksi: melakukan interaksi pengguna atau memajukan keadaan widget.
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Buat Laporan Sekarang'));
     await tester.pumpAndSettle();
+    // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Gejala yang terlihat (opsional)'), findsOneWidget);
     expect(find.text('Komoditas'), findsNothing);
 
@@ -1284,10 +1460,20 @@ void main() {
     await tester.tap(find.text('Lihat detail laporan'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Laporan L-'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Indikasi awal berdasarkan gejala dataset: Bercak cekung pada buah',
+      ),
+      findsOneWidget,
+    );
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Riwayat laporan'), findsOneWidget);
     expect(find.text('Petak Selatan'), findsOneWidget);
+    expect(
+      find.textContaining('Indikasi awal: Bercak cekung pada buah'),
+      findsOneWidget,
+    );
     expect(
       find.byWidgetPredicate(
         (widget) => widget is Image && widget.image is MemoryImage,
@@ -1324,22 +1510,27 @@ void main() {
   });
 }
 
+// Data uji biner kecil untuk validasi foto dan laporan.
 final _samplePng = Uint8List.fromList(
   base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rG0AAAAASUVORK5CYII=',
   ),
 );
 
+// Fake berorientasi objek: mengimplementasikan AuthRepository untuk menerapkan abstraksi dan polimorfisme in-memory.
 class _MemoryAuthRepository implements AuthRepository {
+  // State in-memory untuk merekam pemulihan kata sandi yang diminta.
   final List<String> passwordResetEmails = [];
   String? updatedPassword;
 
+  // Implementasi fake dari anggota antarmuka autentikasi.
   @override
   String? get currentEmail => null;
 
   @override
   String? get currentName => null;
 
+  // Mensimulasikan proses submit autentikasi untuk pengujian.
   @override
   Future<AuthSubmissionResult> submit({
     required bool registering,
@@ -1348,27 +1539,34 @@ class _MemoryAuthRepository implements AuthRepository {
     required String password,
   }) async => const AuthSubmissionResult(role: SihamaRole.pelapor);
 
+  // Merekam permintaan pemulihan kata sandi pada fake autentikasi.
   @override
   Future<void> requestPasswordReset(String email) async {
     passwordResetEmails.add(email);
   }
 
+  // Merekam kata sandi baru yang dikirim pengujian.
   @override
   Future<void> updatePassword(String password) async {
     updatedPassword = password;
   }
 
+  // Menyediakan peran default pada fake autentikasi.
   @override
   Future<SihamaRole?> currentRole() async => SihamaRole.pelapor;
 
+  // Menangani keluar tanpa efek eksternal pada fake autentikasi.
   @override
   Future<void> signOut() async {}
 
+  // Mensimulasikan penghapusan akun pada fake autentikasi.
   @override
   Future<void> deleteCurrentAccount(String password) async {}
 }
 
+// Fake berorientasi objek: mengimplementasikan SihamaRepository sebagai repositori in-memory untuk pengujian aplikasi.
 class _MemoryRepository implements SihamaRepository {
+  // State in-memory dan pengukur pemanggilan untuk mensimulasikan repositori SIHAMA.
   int reportReadCount = 0;
   int reportCreateCallCount = 0;
   Duration reportCreateDelay = Duration.zero;
@@ -1451,15 +1649,27 @@ class _MemoryRepository implements SihamaRepository {
     address: '',
   );
 
+  // Implementasi fake untuk tahap inisialisasi repositori.
   @override
   Future<void> initialize() async {}
 
+  // Mengambil laporan uji beserta indikasi diagnosis awal.
   @override
   Future<List<CropReport>> getReports() async {
     reportReadCount++;
-    return List.of(reports);
+    final symptoms = await getSymptoms();
+    return reports.map((report) {
+      return report.copyWith(
+        preliminaryIndications: preliminaryIndications(
+          selectedSymptomIds: report.symptomIds,
+          symptoms: symptoms,
+          references: diagnosisReferences,
+        ),
+      );
+    }).toList();
   }
 
+  // Menyimpan laporan baru pada state in-memory.
   @override
   Future<void> createReport(CropReport report) async {
     reportCreateCallCount++;
@@ -1470,6 +1680,7 @@ class _MemoryRepository implements SihamaRepository {
     reports.insert(0, report);
   }
 
+  // Memperbarui laporan uji yang sudah ada.
   @override
   Future<void> updateReport(CropReport report) async {
     final index = reports.indexWhere((item) => item.id == report.id);
@@ -1477,14 +1688,17 @@ class _MemoryRepository implements SihamaRepository {
     reports[index] = report;
   }
 
+  // Menghapus laporan uji berdasarkan id.
   @override
   Future<void> deleteReport(String id) async =>
       reports.removeWhere((item) => item.id == id);
 
+  // Mengambil referensi diagnosis in-memory untuk pengujian.
   @override
   Future<List<DiagnosisReference>> getDiagnosisReferences() async =>
       List.of(diagnosisReferences);
 
+  // Membentuk gejala uji dari referensi diagnosis yang tersimpan.
   @override
   Future<List<Symptom>> getSymptoms() async {
     final names = diagnosisReferences
@@ -1499,10 +1713,12 @@ class _MemoryRepository implements SihamaRepository {
     );
   }
 
+  // Menambah referensi diagnosis uji.
   @override
   Future<void> createDiagnosisReference(DiagnosisReference reference) async =>
       diagnosisReferences.add(reference);
 
+  // Memperbarui referensi diagnosis uji.
   @override
   Future<void> updateDiagnosisReference(DiagnosisReference reference) async {
     final index = diagnosisReferences.indexWhere(
@@ -1512,13 +1728,16 @@ class _MemoryRepository implements SihamaRepository {
     diagnosisReferences[index] = reference;
   }
 
+  // Menghapus referensi diagnosis uji berdasarkan slug.
   @override
   Future<void> deleteDiagnosisReference(String slug) async =>
       diagnosisReferences.removeWhere((item) => item.slug == slug);
 
+  // Mengambil daftar produk uji.
   @override
   Future<List<MarketProduct>> getProducts() async => List.of(products);
 
+  // Membuat produk uji dengan id baru.
   @override
   Future<int> createProduct(MarketProduct product) async {
     final id =
@@ -1540,6 +1759,7 @@ class _MemoryRepository implements SihamaRepository {
     return id;
   }
 
+  // Memperbarui produk uji pada state in-memory.
   @override
   Future<void> updateProduct(MarketProduct product) async {
     final index = products.indexWhere((item) => item.id == product.id);
@@ -1547,13 +1767,16 @@ class _MemoryRepository implements SihamaRepository {
     products[index] = product;
   }
 
+  // Menghapus produk uji berdasarkan id.
   @override
   Future<void> deleteProduct(int id) async =>
       products.removeWhere((item) => item.id == id);
 
+  // Mengambil daftar pesanan uji.
   @override
   Future<List<MarketOrder>> getOrders() async => List.of(orders);
 
+  // Membuat pesanan uji sekaligus memvalidasi dan mengurangi stok.
   @override
   Future<void> createOrder(MarketOrder order) async {
     for (final item in order.items) {
@@ -1582,6 +1805,7 @@ class _MemoryRepository implements SihamaRepository {
     orders.insert(0, order);
   }
 
+  // Memperbarui status pesanan uji dan memproses aturan transisinya.
   @override
   Future<void> updateOrder(MarketOrder order) async {
     final index = orders.indexWhere((item) => item.id == order.id);
@@ -1618,21 +1842,26 @@ class _MemoryRepository implements SihamaRepository {
     orders[index] = order;
   }
 
+  // Mengambil profil petani dari state in-memory.
   @override
   Future<FarmerProfile?> getProfile() async => profile;
 
+  // Membuat profil uji bila profil belum ada.
   @override
   Future<void> createProfile(FarmerProfile value) async {
     if (profile != null) throw StateError('Profile already exists');
     profile = value;
   }
 
+  // Memperbarui profil uji.
   @override
   Future<void> updateProfile(FarmerProfile value) async => profile = value;
 
+  // Menghapus profil uji dari state in-memory.
   @override
   Future<void> deleteProfile(int id) async => profile = null;
 
+  // Membentuk notifikasi uji dari laporan dan pesanan.
   @override
   Future<List<SihamaNotification>> getNotifications() async {
     if (notifications.isNotEmpty) return List.of(notifications);
@@ -1663,6 +1892,7 @@ class _MemoryRepository implements SihamaRepository {
     return generated;
   }
 
+  // Menandai notifikasi uji sebagai telah dibaca.
   @override
   Future<void> markNotificationRead(int id) async {
     final index = notifications.indexWhere(

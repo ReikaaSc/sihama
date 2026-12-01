@@ -1,4 +1,5 @@
 /// The role associated with a SIHAMA account.
+/// OOP: enum merangkum himpunan peran dan perilaku pemetaan terkait.
 enum SihamaRole {
   pelapor('Pelapor', 'budi@sihama.id'),
   penyuluh('Penyuluh', 'siti@sihama.id'),
@@ -9,12 +10,14 @@ enum SihamaRole {
   final String label;
   final String demoEmail;
 
+  /// Menghasilkan nilai peran baku yang dipakai oleh layanan akses.
   String get accessRole => switch (this) {
     SihamaRole.pelapor => 'pelapor',
     SihamaRole.penyuluh => 'penyuluh',
     SihamaRole.mitraToko => 'mitra_toko',
   };
 
+  /// Mengubah nilai peran tersimpan menjadi enum atau menolak nilai tak dikenal.
   static SihamaRole fromAccessRole(String value) => switch (value) {
     'pelapor' => SihamaRole.pelapor,
     'penyuluh' => SihamaRole.penyuluh,

@@ -1,3 +1,5 @@
+/// Wadah nilai konfigurasi Supabase yang hanya dibaca secara statis.
+/// Bukan objek domain atau pola OOP; kelas ini mengelompokkan konfigurasi.
 class SupabaseConfig {
   const SupabaseConfig._();
 

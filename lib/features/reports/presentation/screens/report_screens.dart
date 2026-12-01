@@ -1,5 +1,8 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Menyediakan laporan dan aksi yang ditampilkan pada tab riwayat.
+/// OOP: pewarisan dari [StatefulWidget] dan komposisi dengan model/callback;
+/// tampilan filter dikelola polimorfik oleh kelas State.
 class _HistoryTab extends StatefulWidget {
   const _HistoryTab({
     required this.reports,
@@ -19,15 +22,21 @@ class _HistoryTab extends StatefulWidget {
   final String subtitle;
   final VoidCallback? onCreateReport;
 
+  /// Membuat state untuk filter riwayat yang sedang aktif.
   @override
   State<_HistoryTab> createState() => _HistoryTabState();
 }
 
+/// Menyimpan filter aktif dan menyusun daftar laporan yang sesuai.
+/// OOP: pewarisan dari [State], enkapsulasi state privat, komposisi dengan
+/// laporan, dan polimorfisme lewat override [build].
 class _HistoryTabState extends State<_HistoryTab> {
   _HistoryFilter _filter = _HistoryFilter.all;
 
+  /// Memfilter laporan menurut status lalu menyajikan kartu dan kendali tab.
   @override
   Widget build(BuildContext context) {
+    // Filter diterapkan sebelum membangun daftar agar tampilan hanya berisi status terpilih.
     final reports = widget.reports.where((report) {
       return switch (_filter) {
         _HistoryFilter.all => true,
@@ -137,6 +146,9 @@ class _HistoryTabState extends State<_HistoryTab> {
   }
 }
 
+/// Menyediakan referensi diagnosis dan pilihan saat ini untuk lembar pemilih.
+/// OOP: pewarisan dari [StatefulWidget] dan komposisi dengan daftar referensi;
+/// perilaku tampilannya ditentukan kelas State.
 class _DiagnosisPickerSheet extends StatefulWidget {
   const _DiagnosisPickerSheet({
     required this.references,
@@ -146,21 +158,27 @@ class _DiagnosisPickerSheet extends StatefulWidget {
   final List<DiagnosisReference> references;
   final String? selectedSlug;
 
+  /// Membuat state pencarian dan kategori pemilih diagnosis.
   @override
   State<_DiagnosisPickerSheet> createState() => _DiagnosisPickerSheetState();
 }
 
+/// Mengelola pencarian dan kategori pada lembar pemilihan diagnosis.
+/// OOP: pewarisan dari [State], enkapsulasi state privat, dan polimorfisme
+/// melalui implementasi lifecycle/build.
 class _DiagnosisPickerSheetState extends State<_DiagnosisPickerSheet> {
   final _searchController = TextEditingController();
   String _query = '';
   String _category = 'Semua';
 
+  /// Melepas controller pencarian saat lembar pemilih ditutup.
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
+  /// Menyaring referensi menurut kategori dan kata kunci pencarian.
   @override
   Widget build(BuildContext context) {
     final categories =
@@ -172,6 +190,7 @@ class _DiagnosisPickerSheetState extends State<_DiagnosisPickerSheet> {
     final references = widget.references.where((reference) {
       final matchesCategory =
           _category == 'Semua' || reference.category == _category;
+      // Gabungkan beberapa kolom agar pencarian dapat memakai nama maupun gejala.
       final searchableText = [
         reference.name,
         reference.category,
@@ -375,6 +394,9 @@ class _DiagnosisPickerSheetState extends State<_DiagnosisPickerSheet> {
   }
 }
 
+/// Menghubungkan formulir laporan dengan pemilih foto, repositori, dan aksi kirim.
+/// OOP: pewarisan dari [StatefulWidget] serta komposisi dengan layanan/callback;
+/// state dan tampilannya dikelola polimorfik oleh kelas State.
 class _ReportTab extends StatefulWidget {
   const _ReportTab({
     required this.imagePicker,
@@ -388,10 +410,14 @@ class _ReportTab extends StatefulWidget {
   final Future<bool> Function(CropReport report) onSubmit;
   final VoidCallback onCancel;
 
+  /// Membuat state formulir laporan baru.
   @override
   State<_ReportTab> createState() => _ReportTabState();
 }
 
+/// Mengelola isian laporan baru, foto, gejala, dan pengiriman laporan.
+/// OOP: pewarisan dari [State], enkapsulasi state privat, komposisi dengan
+/// controller/model/layanan, dan polimorfisme lewat override lifecycle/build.
 class _ReportTabState extends State<_ReportTab> {
   final _formKey = GlobalKey<FormState>();
   final _locationController = TextEditingController();
@@ -406,6 +432,7 @@ class _ReportTabState extends State<_ReportTab> {
   late final String _reportId = 'L-${DateTime.now().microsecondsSinceEpoch}';
   Timer? _symptomRefreshTimer;
 
+  /// Memuat gejala awal dan menjadwalkan penyegaran berkala.
   @override
   void initState() {
     super.initState();
@@ -416,6 +443,7 @@ class _ReportTabState extends State<_ReportTab> {
     );
   }
 
+  /// Menghentikan penyegaran serta melepas controller formulir.
   @override
   void dispose() {
     _symptomRefreshTimer?.cancel();
@@ -424,6 +452,7 @@ class _ReportTabState extends State<_ReportTab> {
     super.dispose();
   }
 
+  /// Merender formulir, status pemuatan, pilihan foto, gejala, dan aksi kirim.
   @override
   Widget build(BuildContext context) {
     return Form(
@@ -715,6 +744,7 @@ class _ReportTabState extends State<_ReportTab> {
     );
   }
 
+  /// Memvalidasi kesiapan referensi, membuka pemilih gejala, lalu menyimpan pilihan.
   Future<void> _showSymptomPicker() async {
     if (_loadingSymptoms) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -748,8 +778,10 @@ class _ReportTabState extends State<_ReportTab> {
     });
   }
 
+  /// Mengambil daftar gejala dan mengelola status pemuatan maupun kegagalan.
   Future<void> _loadSymptoms({bool showLoading = true}) async {
     if (_isFetchingSymptoms) return;
+    // Mencegah permintaan timer dan permintaan pengguna berjalan bersamaan.
     _isFetchingSymptoms = true;
     if (showLoading && mounted) {
       setState(() {
@@ -775,6 +807,7 @@ class _ReportTabState extends State<_ReportTab> {
     }
   }
 
+  /// Memilih foto, memvalidasi isi, dan menampilkan pesan bila pemilihan gagal.
   Future<void> _pickImage() async {
     try {
       final image = await widget.imagePicker();
@@ -800,6 +833,7 @@ class _ReportTabState extends State<_ReportTab> {
     }
   }
 
+  /// Memastikan foto tersedia, membentuk laporan, lalu mengirim dan mereset formulir.
   Future<void> _submit() async {
     if (_isSubmitting) return;
     if (_selectedImage == null) {
@@ -813,6 +847,7 @@ class _ReportTabState extends State<_ReportTab> {
     final now = DateTime.now();
     final notes = _descriptionController.text.trim();
     final symptomText = _selectedSymptoms.join(', ');
+    // Satukan gejala pilihan dan catatan agar isi laporan tetap terbaca sebagai teks.
     final description = [
       if (symptomText.isNotEmpty) symptomText,
       if (notes.isNotEmpty) 'Catatan: $notes',
@@ -851,6 +886,9 @@ class _ReportTabState extends State<_ReportTab> {
   }
 }
 
+/// Menyediakan daftar gejala dan pilihan awal untuk lembar pemilih.
+/// OOP: pewarisan dari [StatefulWidget] dan komposisi dengan model gejala;
+/// interaksi pilihan ditangani oleh kelas State.
 class _SymptomPickerSheet extends StatefulWidget {
   const _SymptomPickerSheet({
     required this.symptoms,
@@ -860,14 +898,19 @@ class _SymptomPickerSheet extends StatefulWidget {
   final List<Symptom> symptoms;
   final Set<String> selectedSymptoms;
 
+  /// Membuat state untuk pilihan gejala sementara.
   @override
   State<_SymptomPickerSheet> createState() => _SymptomPickerSheetState();
 }
 
+/// Menyimpan pilihan sementara dan kata kunci pencarian gejala.
+/// OOP: pewarisan dari [State], enkapsulasi state privat, komposisi dengan
+/// daftar model, dan polimorfisme melalui override [build].
 class _SymptomPickerSheetState extends State<_SymptomPickerSheet> {
   late final Set<String> _selectedSymptoms = Set.of(widget.selectedSymptoms);
   String _query = '';
 
+  /// Menyaring gejala dan mengembalikan pilihan setelah pengguna menerapkannya.
   @override
   Widget build(BuildContext context) {
     final visibleSymptoms = widget.symptoms

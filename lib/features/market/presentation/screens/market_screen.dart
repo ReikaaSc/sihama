@@ -1,5 +1,6 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Tab katalog mewarisi `StatefulWidget`; memakai komposisi dan abstraksi callback.
 class _MarketTab extends StatefulWidget {
   const _MarketTab({
     required this.repository,
@@ -40,9 +41,12 @@ class _MarketTab extends StatefulWidget {
   final ValueChanged<MarketProduct> onDelete;
 
   @override
+  /// Membuat state filter katalog dan keranjang untuk tab ini.
   State<_MarketTab> createState() => _MarketTabState();
 }
 
+/// Menyimpan filter katalog dan isi keranjang selama tab aktif.
+/// State privat dienkapsulasi dan mewarisi siklus hidup Flutter.
 class _MarketTabState extends State<_MarketTab> {
   String _searchQuery = '';
   String _selectedCategory = 'Semua';
@@ -58,12 +62,14 @@ class _MarketTabState extends State<_MarketTab> {
   ];
 
   @override
+  /// Melepas controller pencarian ketika tab dihancurkan.
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
   @override
+  /// Menyaring katalog, memisahkan rekomendasi, dan merender keranjang.
   Widget build(BuildContext context) {
     final catalogProducts = widget.canManage
         ? widget.products
@@ -81,6 +87,7 @@ class _MarketTabState extends State<_MarketTab> {
           _selectedCategory == 'Semua' || product.category == _selectedCategory;
       return matchesQuery && matchesCategory;
     }).toList();
+    // Pisahkan produk rekomendasi agar dapat ditampilkan lebih dahulu.
     final recommendedProducts = visibleProducts.where((product) {
       return widget.recommendedProducts.any(
         (recommended) => recommended.id != null && recommended.id == product.id,
@@ -328,6 +335,7 @@ class _MarketTabState extends State<_MarketTab> {
     );
   }
 
+  /// Membentuk item pesanan dari produk yang memiliki ID dan ada di keranjang.
   List<MarketOrderItem> _cartItems() {
     return widget.products
         .where((product) => product.id != null && _cart.containsKey(product.id))
@@ -342,6 +350,7 @@ class _MarketTabState extends State<_MarketTab> {
         .toList();
   }
 
+  /// Menambah jumlah produk setelah memeriksa hak pesan, penjual, dan stok.
   void _addToCart(MarketProduct product) {
     if (!widget.canOrder) {
       _showOrderUnavailable();
@@ -366,6 +375,7 @@ class _MarketTabState extends State<_MarketTab> {
         .where((item) => item.id != null && _cart.containsKey(item.id))
         .map((item) => item.createdBy)
         .toSet();
+    // Satu keranjang dibatasi ke satu penjual untuk satu transaksi.
     if (selectedSellers.isNotEmpty &&
         !selectedSellers.contains(product.createdBy)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -387,6 +397,7 @@ class _MarketTabState extends State<_MarketTab> {
     setState(() => _cart[id] = quantity + 1);
   }
 
+  /// Mengurangi jumlah item atau menghapusnya saat jumlah mencapai nol.
   void _removeFromCart(MarketProduct product) {
     final id = product.id;
     if (id == null) {
@@ -405,6 +416,7 @@ class _MarketTabState extends State<_MarketTab> {
     });
   }
 
+  /// Membuka checkout lalu menampilkan detail jika pesanan berhasil dibuat.
   Future<void> _checkout() async {
     final items = _cartItems();
     if (items.isEmpty) return;
@@ -443,6 +455,7 @@ class _MarketTabState extends State<_MarketTab> {
     );
   }
 
+  /// Menjelaskan prasyarat yang menghalangi pemesanan.
   void _showOrderUnavailable() {
     showDialog<void>(
       context: context,

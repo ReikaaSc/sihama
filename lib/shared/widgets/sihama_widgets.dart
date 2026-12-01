@@ -1,5 +1,7 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Kartu ringkas laporan dengan status, indikasi, dan aksi opsional.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build, komposisi widget.
 class _ReportCard extends StatelessWidget {
   const _ReportCard({
     required this.report,
@@ -14,6 +16,7 @@ class _ReportCard extends StatelessWidget {
   final VoidCallback? onDelete;
 
   @override
+  /// Menyusun ringkasan laporan yang dapat dibuka dan dikelola.
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
@@ -98,6 +101,19 @@ class _ReportCard extends StatelessWidget {
                       _formatDate(report.date),
                       style: const TextStyle(fontSize: 12, color: _muted),
                     ),
+                    if (report.preliminaryIndications.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        'Indikasi awal: ${report.preliminaryIndications.join(', ')}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: _green,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     const Text(
                       'Lihat perkembangan  >',
@@ -139,12 +155,15 @@ class _ReportCard extends StatelessWidget {
   }
 }
 
+/// Lencana status dengan warna yang disesuaikan untuk tiap status.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build.
 class _StatusBadge extends StatelessWidget {
   const _StatusBadge({required this.status});
 
   final String status;
 
   @override
+  /// Memetakan status laporan atau pesanan ke tampilan visualnya.
   Widget build(BuildContext context) {
     final (label, background, foreground) = switch (status) {
       'Diajukan' => (
@@ -208,12 +227,15 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
+/// Judul bagian pada halaman pasar.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build.
 class _MarketSectionHeading extends StatelessWidget {
   const _MarketSectionHeading({required this.title});
 
   final String title;
 
   @override
+  /// Menampilkan judul dengan hierarki tipografi pasar.
   Widget build(BuildContext context) => Text(
     title,
     style: const TextStyle(
@@ -224,10 +246,13 @@ class _MarketSectionHeading extends StatelessWidget {
   );
 }
 
+/// Catatan yang menjelaskan arti rekomendasi penyuluh.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build.
 class _MarketRecommendationNote extends StatelessWidget {
   const _MarketRecommendationNote();
 
   @override
+  /// Menampilkan penjelasan tetap tentang rekomendasi produk.
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -257,6 +282,8 @@ class _MarketRecommendationNote extends StatelessWidget {
   }
 }
 
+/// Kartu produk dengan kontrol keranjang atau pengelolaan stok.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build, komposisi widget.
 class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
@@ -285,6 +312,7 @@ class _ProductCard extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
+  /// Memilih kontrol yang ditampilkan sesuai hak kelola dan status pemesanan.
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -337,6 +365,7 @@ class _ProductCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
+          // Mitra toko mengubah stok; pengguna lain mengatur jumlah keranjang.
           Row(
             children: [
               Container(
@@ -484,12 +513,15 @@ class _ProductCard extends StatelessWidget {
   }
 }
 
+/// Lencana yang membedakan produk rekomendasi dan nonrekomendasi.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build.
 class _ProductRecommendationBadge extends StatelessWidget {
   const _ProductRecommendationBadge({required this.isRecommended});
 
   final bool isRecommended;
 
   @override
+  /// Menampilkan label dengan ikon dan warna sesuai status rekomendasi.
   Widget build(BuildContext context) {
     final color = isRecommended
         ? const Color(0xFF14612B)
@@ -527,6 +559,8 @@ class _ProductRecommendationBadge extends StatelessWidget {
   }
 }
 
+/// Tombol bulat untuk kontrol kuantitas produk.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build.
 class _RoundMarketButton extends StatelessWidget {
   const _RoundMarketButton({
     required this.icon,
@@ -541,6 +575,7 @@ class _RoundMarketButton extends StatelessWidget {
   final bool filled;
 
   @override
+  /// Menampilkan tombol ikon dengan gaya aktif atau nonaktif.
   Widget build(BuildContext context) {
     return SizedBox(
       width: 38,
@@ -568,6 +603,8 @@ class _RoundMarketButton extends StatelessWidget {
   }
 }
 
+/// Baris menu profil yang dapat diaktifkan atau dinonaktifkan.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build.
 class _ProfileMenuTile extends StatelessWidget {
   const _ProfileMenuTile({
     required this.icon,
@@ -582,6 +619,7 @@ class _ProfileMenuTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
+  /// Menyusun ikon, judul, keterangan, dan aksi menu profil.
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
@@ -611,6 +649,8 @@ class _ProfileMenuTile extends StatelessWidget {
   }
 }
 
+/// Judul halaman yang terdiri dari label, judul, dan keterangan.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build, komposisi widget.
 class _PageHeading extends StatelessWidget {
   const _PageHeading({
     required this.eyebrow,
@@ -623,6 +663,7 @@ class _PageHeading extends StatelessWidget {
   final String subtitle;
 
   @override
+  /// Menampilkan hierarki teks pengenal halaman.
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -655,12 +696,15 @@ class _PageHeading extends StatelessWidget {
   }
 }
 
+/// Label teks yang konsisten untuk formulir.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build.
 class _FormLabel extends StatelessWidget {
   const _FormLabel(this.text);
 
   final String text;
 
   @override
+  /// Menampilkan label dengan gaya formulir SIHAMA.
   Widget build(BuildContext context) => Text(
     text,
     style: const TextStyle(
@@ -671,6 +715,8 @@ class _FormLabel extends StatelessWidget {
   );
 }
 
+/// Tampilan pengganti ketika daftar atau konten belum tersedia.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build, komposisi widget.
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.icon,
@@ -683,6 +729,7 @@ class _EmptyState extends StatelessWidget {
   final String message;
 
   @override
+  /// Menyampaikan ikon, judul, dan pesan keadaan kosong.
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 18),
@@ -710,6 +757,8 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
+/// Pilihan kategori interaktif pada daftar pasar.
+/// OOP: pewarisan dari StatelessWidget, polimorfisme melalui build.
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip({
     required this.label,
@@ -722,6 +771,7 @@ class _CategoryChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  /// Menandai pilihan aktif dan meneruskan ketukan ke pemilik state.
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
@@ -747,10 +797,13 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
+/// Penyimpanan chat lokal sederhana sebagai cadangan tanpa repositori chat.
+/// OOP: mengimplementasikan abstraksi repositori; pemanggilan mendukung polimorfisme.
 class _FallbackChatRepository implements SihamaChatRepository {
   static final Map<String, List<ChatMessage>> _messagesByReport = {};
 
   @override
+  /// Mengambil salinan pesan dan mengurutkannya berdasarkan waktu kirim.
   Future<List<ChatMessage>> getChatMessages(String reportId) async {
     final messages = List<ChatMessage>.of(
       _messagesByReport[reportId] ?? const [],
@@ -760,11 +813,13 @@ class _FallbackChatRepository implements SihamaChatRepository {
   }
 
   @override
+  /// Menambahkan pesan ke daftar lokal berdasarkan laporan.
   Future<void> addChatMessage(ChatMessage message) async {
     _messagesByReport.putIfAbsent(message.reportId, () => []).add(message);
   }
 }
 
+/// Pilihan penyaring riwayat; enum ini adalah tipe nilai, bukan hierarki OOP.
 enum _HistoryFilter {
   all('Semua'),
   inProgress('Diajukan'),
@@ -775,8 +830,11 @@ enum _HistoryFilter {
   final String label;
 }
 
+/// Aksi CRUD yang tersedia pada menu; enum ini bukan implementasi OOP.
 enum _CrudAction { edit, delete }
 
+/// Membentuk dekorasi standar untuk kolom input.
+/// Fungsi top-level konfigurasi UI; bukan konsep OOP.
 InputDecoration _inputDecoration(String hint) => InputDecoration(
   hintText: hint,
   hintStyle: const TextStyle(color: Color(0xFF98A49D)),
@@ -797,6 +855,8 @@ InputDecoration _inputDecoration(String hint) => InputDecoration(
   ),
 );
 
+/// Menampilkan tanggal dan waktu dengan nama bulan berbahasa Indonesia.
+/// Fungsi top-level prosedural; tidak menerapkan konsep OOP.
 String _formatDate(DateTime date) {
   const months = [
     'Januari',
@@ -817,6 +877,8 @@ String _formatDate(DateTime date) {
   return '${date.day} ${months[date.month - 1]} ${date.year} - $hour.$minute';
 }
 
+/// Menampilkan pemberitahuan bahwa fitur profil belum tersedia.
+/// Fungsi top-level prosedural; tidak menerapkan konsep OOP.
 void _showProfileMessage(BuildContext context, String feature) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text('$feature akan tersedia pada versi berikutnya.')),

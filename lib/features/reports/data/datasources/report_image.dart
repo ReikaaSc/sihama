@@ -2,10 +2,14 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
-/// Limits and helpers for validating report image uploads.
+/// Batas dan helper untuk memvalidasi unggahan foto laporan.
+/// OOP: konstanta top-level ini adalah konfigurasi, bukan konsep OOP.
 const maxReportImageBytes = 5 * 1024 * 1024;
 const allowedReportImageExtensions = ['png', 'jpg', 'jpeg'];
 
+/// Menyimpan nama dan byte foto yang dipilih untuk sebuah laporan.
+/// OOP: kelas data ini mengelompokkan nilai; tidak memakai pewarisan,
+/// polimorfisme, atau komposisi objek.
 class ReportImage {
   const ReportImage({required this.name, required this.bytes});
 
@@ -13,17 +17,23 @@ class ReportImage {
   final Uint8List bytes;
 }
 
+/// Tipe fungsi pemilih foto, bukan kelas atau konsep OOP.
 typedef ReportImagePicker = Future<ReportImage?> Function();
 
+/// Membungkus kegagalan pemilihan foto agar pesan kesalahan dapat ditampilkan.
+/// OOP: implementasi antarmuka [Exception] dan enkapsulasi pesan melalui field final.
 class ReportImagePickerException implements Exception {
   const ReportImagePickerException(this.message);
 
   final String message;
 
+  /// Mengembalikan pesan yang akan ditampilkan kepada pemanggil.
   @override
   String toString() => message;
 }
 
+/// Membuka pemilih berkas dan membaca foto yang dipilih ke memori.
+/// Fungsi top-level ini bukan konsep OOP.
 Future<ReportImage?> pickReportImage() async {
   final files = await FilePicker.pickFiles(
     dialogTitle: 'Pilih foto tanaman',
@@ -33,12 +43,15 @@ Future<ReportImage?> pickReportImage() async {
   if (files.isEmpty) return null;
   final file = files.first;
   final size = await file.length();
+  // Periksa ukuran lebih awal sebelum membaca seluruh isi berkas ke memori.
   if (size != null && size > maxReportImageBytes) {
     throw const ReportImagePickerException('Ukuran foto maksimal 5 MB.');
   }
   return ReportImage(name: file.name, bytes: await file.readAsBytes());
 }
 
+/// Memastikan ekstensi, isi, dan ukuran foto sesuai batas yang didukung.
+/// Fungsi top-level ini bukan konsep OOP.
 String? validateReportImage(ReportImage image) {
   final extension = image.name.split('.').last.toLowerCase();
   if (!allowedReportImageExtensions.contains(extension)) {
@@ -51,6 +64,7 @@ String? validateReportImage(ReportImage image) {
     return 'Ukuran foto maksimal 5 MB.';
   }
 
+  // Signature biner membantu menolak berkas yang hanya mengganti ekstensi.
   final isPng =
       image.bytes.length >= 8 &&
       image.bytes[0] == 0x89 &&

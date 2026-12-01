@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:sihama/features/auth/domain/repositories/auth_repository.dart';
 
+/// Layar untuk menetapkan kata sandi baru setelah tautan pemulihan diverifikasi.
+/// OOP: pewarisan dari [StatefulWidget] dan komposisi repositori/UI.
 class PasswordRecoveryScreen extends StatefulWidget {
   const PasswordRecoveryScreen({
     super.key,
@@ -14,16 +16,20 @@ class PasswordRecoveryScreen extends StatefulWidget {
   final Future<void> Function() onCompleted;
   final Future<void> Function() onCancel;
 
+  /// Membuat state yang mengelola formulir kata sandi baru.
   @override
   State<PasswordRecoveryScreen> createState() => _PasswordRecoveryScreenState();
 }
 
+/// Mengenkapsulasi input dan status pengiriman kata sandi baru.
+/// OOP: enkapsulasi state formulir dan komposisi kontrol UI.
 class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
   final _formKey = GlobalKey<FormState>();
   final _passwordController = TextEditingController();
   final _confirmationController = TextEditingController();
   bool _isSubmitting = false;
 
+  /// Melepas controller formulir saat layar dibuang.
   @override
   void dispose() {
     _passwordController.dispose();
@@ -31,6 +37,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
     super.dispose();
   }
 
+  /// Menampilkan formulir dengan validasi dan status proses simpan.
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF7F9F6),
@@ -108,9 +115,11 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
     ),
   );
 
+  /// Memvalidasi kecocokan kata sandi lalu menyimpan melalui repository.
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSubmitting = true);
+    // Pemeriksaan mounted mencegah akses context setelah layar dilepas saat menunggu.
     try {
       await widget.authRepository.updatePassword(_passwordController.text);
       await widget.onCompleted();

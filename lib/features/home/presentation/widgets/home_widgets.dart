@@ -1,5 +1,9 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Menampilkan navigasi bawah sesuai item dan indeks yang diterima.
+/// OOP: pewarisan dari [StatelessWidget], enkapsulasi melalui field final,
+/// dan polimorfisme lewat implementasi ulang [build]. Daftar item statis hanya
+/// konfigurasi navigasi, bukan konsep OOP.
 class _BottomNavigation extends StatelessWidget {
   const _BottomNavigation({
     required this.items,
@@ -33,6 +37,7 @@ class _BottomNavigation extends StatelessWidget {
     (label: 'Profil', icon: Icons.person_rounded),
   ];
 
+  /// Merangkai tombol navigasi dan meneruskan pilihan ke pemilik widget.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -107,6 +112,9 @@ class _BottomNavigation extends StatelessWidget {
   }
 }
 
+/// Menyusun beranda petani beserta laporan terbaru dan pintasan alur kerja.
+/// OOP: pewarisan dari [StatelessWidget], komposisi widget/model melalui
+/// field, dan polimorfisme lewat implementasi ulang [build].
 class _HomeTab extends StatelessWidget {
   const _HomeTab({
     required this.displayName,
@@ -126,6 +134,7 @@ class _HomeTab extends StatelessWidget {
   final ValueChanged<CropReport> onOpenReport;
   final VoidCallback onOpenConversations;
 
+  /// Merender salam, tindakan utama, ringkasan laporan, dan alur kerja.
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -299,12 +308,16 @@ class _HomeTab extends StatelessWidget {
   }
 }
 
+/// Menampilkan ringkasan satu laporan dan meneruskan aksi saat kartu dipilih.
+/// OOP: pewarisan dari [StatelessWidget], komposisi dengan [CropReport],
+/// dan polimorfisme lewat implementasi ulang [build].
 class _HomeReportCard extends StatelessWidget {
   const _HomeReportCard({required this.report, required this.onTap});
 
   final CropReport report;
   final VoidCallback onTap;
 
+  /// Menyajikan identitas, status, indikasi, dan tanggal laporan.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -363,16 +376,23 @@ class _HomeReportCard extends StatelessWidget {
   }
 }
 
+/// Memilih contoh indikasi berdasarkan nama tanaman.
+/// Fungsi top-level ini bukan konsep OOP.
 String _initialDiagnosis(String crop) => switch (crop.toLowerCase()) {
   'cabai' => 'Antraknosa',
   'tomat' => 'Layu Fusarium',
   _ => 'Hawar daun',
 };
 
+/// Membentuk judul laporan dengan menghindari nama tanaman placeholder.
+/// Fungsi top-level ini bukan konsep OOP.
 String _reportTitle(CropReport report) => report.crop == _unspecifiedCrop
     ? report.location
     : '${report.crop} - ${report.location}';
 
+/// Menampilkan urutan tahapan utama penggunaan SIHAMA.
+/// OOP: pewarisan dari [StatelessWidget] dan polimorfisme melalui [build];
+/// daftar langkah statis adalah konfigurasi, bukan abstraksi OOP.
 class _WorkflowCard extends StatelessWidget {
   const _WorkflowCard();
 
@@ -384,6 +404,7 @@ class _WorkflowCard extends StatelessWidget {
     'Pantau pesanan',
   ];
 
+  /// Menyusun tahapan sebagai daftar bernomor.
   @override
   Widget build(BuildContext context) {
     return Container(

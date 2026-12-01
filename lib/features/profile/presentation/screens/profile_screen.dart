@@ -1,5 +1,6 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Kartu statistik mewarisi `StatelessWidget` dan mengomposisikan ikon/label.
 class _ProfileStat extends StatelessWidget {
   const _ProfileStat({
     required this.label,
@@ -11,6 +12,7 @@ class _ProfileStat extends StatelessWidget {
   final String value;
   final IconData icon;
 
+  /// Merender nilai statistik beserta ikon dan keterangannya.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -42,6 +44,7 @@ class _ProfileStat extends StatelessWidget {
   }
 }
 
+/// Tab profil mewarisi `StatelessWidget`; callback mengabstraksi aksi akun.
 class _ProfileTab extends StatelessWidget {
   const _ProfileTab({
     required this.profile,
@@ -65,8 +68,10 @@ class _ProfileTab extends StatelessWidget {
   final int reportCount;
   final int orderCount;
 
+  /// Menyiapkan nilai tampilan cadangan lalu merender bagian profil sesuai peran.
   @override
   Widget build(BuildContext context) {
+    // Profil kosong tetap memakai model tampilan agar field akun selalu tersedia.
     final isReporter = role == SihamaRole.pelapor;
     final details =
         profile ??
@@ -210,6 +215,7 @@ class _ProfileTab extends StatelessWidget {
           onTap: onEdit,
         ),
         if (role == SihamaRole.penyuluh) ...[
+          // Detail sertifikasi hanya relevan bagi akun penyuluh.
           _ProfileMenuTile(
             icon: Icons.verified_outlined,
             title: 'Nomor sertifikasi',
@@ -228,6 +234,7 @@ class _ProfileTab extends StatelessWidget {
           ),
         ],
         if (role == SihamaRole.mitraToko) ...[
+          // Informasi legalitas dan nama toko khusus untuk akun mitra.
           _ProfileMenuTile(
             icon: Icons.storefront_outlined,
             title: 'Nama toko',
@@ -292,6 +299,7 @@ class _ProfileTab extends StatelessWidget {
           onPressed: onLogout == null
               ? null
               : () async {
+              // Minta konfirmasi sebelum memanggil aksi logout yang diinjeksi.
                   final shouldLogout = await showDialog<bool>(
                     context: context,
                     builder: (context) => AlertDialog(
@@ -313,6 +321,7 @@ class _ProfileTab extends StatelessWidget {
                   );
                   if (shouldLogout == true) {
                     try {
+                      // Tampilkan kegagalan operasi asinkron tanpa menutup halaman.
                       await onLogout!();
                     } catch (error) {
                       if (context.mounted) {

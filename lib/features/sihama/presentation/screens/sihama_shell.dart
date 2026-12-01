@@ -26,6 +26,7 @@ part '../../../market/presentation/widgets/product_forms.dart';
 part '../../../profile/presentation/widgets/profile_form_dialog.dart';
 part '../../../../shared/widgets/sihama_helpers.dart';
 
+// Konfigurasi warna dan teks bersama; blok nilai ini bukan konsep OOP.
 const _forest = Color(0xFF173F2D);
 const _green = Color(0xFF285E4D);
 const _ink = Color(0xFF183B2E);
@@ -33,6 +34,8 @@ const _muted = Color(0xFF5E6F68);
 const _surface = Color(0xFFF3F7F4);
 const _unspecifiedCrop = 'Tanaman';
 
+/// Widget akar yang mengatur navigasi dan alur utama SIHAMA.
+/// OOP: pewarisan dari StatefulWidget dan komposisi halaman; state dipisahkan.
 class SihamaShell extends StatefulWidget {
   const SihamaShell({
     super.key,
@@ -53,10 +56,13 @@ class SihamaShell extends StatefulWidget {
   final Future<void> Function(String password)? onDeleteAccount;
   final Future<void> Function()? onLogout;
 
+  /// Membuat state yang mengelola data dan interaksi shell.
   @override
   State<SihamaShell> createState() => _SihamaShellState();
 }
 
+/// State shell: memuat data, menyegarkan tampilan, dan menangani aksi pengguna.
+/// OOP: pewarisan dari State dan polimorfisme melalui override siklus widget.
 class _SihamaShellState extends State<SihamaShell> {
   int _selectedIndex = 0;
   bool _showReportForm = false;
@@ -78,9 +84,11 @@ class _SihamaShellState extends State<SihamaShell> {
   Future<void>? _activeDataLoad;
   bool _hasBackgroundRefreshError = false;
 
+  /// Menentukan apakah sudah ada laporan yang selesai ditinjau.
   bool get _hasReviewedReport =>
       _reports.any((report) => report.status == 'Selesai Ditinjau');
 
+  /// Memilih nama profil, nama autentikasi, atau label peran sebagai cadangan.
   String get _currentUserName {
     final profileName = _profile?.name.trim();
     if (profileName != null &&
@@ -93,6 +101,7 @@ class _SihamaShellState extends State<SihamaShell> {
     return widget.role.label;
   }
 
+  /// Memuat data awal dan menjadwalkan penyegaran berkala.
   @override
   void initState() {
     super.initState();
@@ -103,6 +112,7 @@ class _SihamaShellState extends State<SihamaShell> {
     );
   }
 
+  /// Menghindari pemuatan paralel dan dapat menjadwalkan pemuatan ulang sesudahnya.
   Future<void> _loadData({
     bool showLoading = true,
     bool refreshAfterPending = false,
@@ -127,6 +137,7 @@ class _SihamaShellState extends State<SihamaShell> {
     }
   }
 
+  /// Mengambil semua data, memperbarui state hanya saat konten berubah, dan melaporkan error.
   Future<void> _performLoadData({required bool showLoading}) async {
     if (showLoading && mounted) setState(() => _loading = true);
     try {
@@ -137,6 +148,7 @@ class _SihamaShellState extends State<SihamaShell> {
       final profile = await _repository.getProfile();
       final notifications = await _repository.getNotifications();
       if (!mounted) return;
+      // Perbandingan isi mencegah setState berkala saat hasil refresh tidak berubah.
       final dataChanged =
           !_sameRecords(_reports, reports, (report) => report.toMap()) ||
           !_sameRecords(_products, products, (product) => product.toMap()) ||
@@ -175,6 +187,7 @@ class _SihamaShellState extends State<SihamaShell> {
           _loading = false;
         });
       } else {
+        // Batasi snackbar latar belakang menjadi satu sampai refresh berhasil lagi.
         final shouldNotify = !_hasBackgroundRefreshError;
         _hasBackgroundRefreshError = true;
         if (shouldNotify) {
@@ -186,6 +199,7 @@ class _SihamaShellState extends State<SihamaShell> {
     }
   }
 
+  /// Membandingkan dua daftar berdasarkan peta representasi setiap elemennya.
   bool _sameRecords<T>(
     List<T> current,
     List<T> updated,
@@ -200,6 +214,7 @@ class _SihamaShellState extends State<SihamaShell> {
     return true;
   }
 
+  /// Membandingkan nilai bersarang agar refresh tidak memicu rebuild tanpa perubahan.
   bool _sameValue(Object? first, Object? second) {
     if (identical(first, second)) return true;
     if (first is Map && second is Map) {
@@ -221,12 +236,14 @@ class _SihamaShellState extends State<SihamaShell> {
     return first == second;
   }
 
+  /// Menghentikan timer agar tidak terus menyegarkan setelah widget dilepas.
   @override
   void dispose() {
     _refreshTimer?.cancel();
     super.dispose();
   }
 
+  /// Menjalankan mutasi, menyegarkan data, dan menampilkan hasilnya ke pengguna.
   Future<bool> _runMutation(
     String successMessage,
     Future<void> Function() action,
@@ -247,6 +264,7 @@ class _SihamaShellState extends State<SihamaShell> {
     }
   }
 
+  /// Menyimpan laporan baru dan membuka detail setelah penyimpanan berhasil.
   Future<bool> _submitReport(CropReport report) async {
     try {
       await _repository.createReport(report);
@@ -293,8 +311,10 @@ class _SihamaShellState extends State<SihamaShell> {
     }
   }
 
+  /// Merender kondisi pemuatan/error dan halaman yang sesuai dengan peran aktif.
   @override
   Widget build(BuildContext context) {
+    // Tampilkan kondisi awal sebelum membangun navigasi berbasis data.
     if (_loading || _loadError != null) {
       return Scaffold(
         backgroundColor: _surface,
@@ -380,9 +400,11 @@ class _SihamaShellState extends State<SihamaShell> {
     final reviewedReports = _reports
         .where((report) => report.status == 'Selesai Ditinjau')
         .toList();
+    // Data terbaru menjadi sumber rekomendasi pada halaman pasar.
     final recommendedProducts = reviewedReports.isEmpty
         ? const <MarketProduct>[]
         : _recommendedProducts(reviewedReports.first, _products);
+    // Komposisi tab disesuaikan dengan hak akses peran pengguna.
     final pages = <Widget>[
       if (widget.role == SihamaRole.pelapor)
         _HomeTab(
@@ -499,6 +521,7 @@ class _SihamaShellState extends State<SihamaShell> {
       );
     }
 
+    // Label navigasi mengikuti peran, sementara halaman disusun pada IndexedStack.
     final navigationItems = switch (widget.role) {
       SihamaRole.pelapor => _BottomNavigation.reporterItems,
       SihamaRole.penyuluh => _BottomNavigation.adviserItems,
@@ -520,6 +543,7 @@ class _SihamaShellState extends State<SihamaShell> {
     );
   }
 
+  /// Membuka detail laporan atau layar tinjauan khusus bagi penyuluh.
   void _showReportDetails(BuildContext context, CropReport report) {
     if (widget.role == SihamaRole.penyuluh) {
       Navigator.of(context).push(
@@ -626,10 +650,15 @@ class _SihamaShellState extends State<SihamaShell> {
                           ),
                         ),
                         const SizedBox(height: 9),
+                        // Diagnosis final mengungguli indikasi awal yang hanya bersifat informatif.
                         _InsightBanner(
-                          text: report.diagnosis == null
-                              ? 'Indikasi awal: menunggu peninjauan penyuluh.'
-                              : 'Diagnosis penyuluh: ${report.diagnosis}',
+                          text: report.diagnosis != null
+                              ? 'Diagnosis penyuluh: ${report.diagnosis}'
+                              : report.preliminaryIndications.isNotEmpty
+                              ? 'Indikasi awal berdasarkan gejala dataset: ${report.preliminaryIndications.join(', ')}. Ini bukan diagnosis final; perlu konfirmasi penyuluh.'
+                              : report.symptomIds.isNotEmpty
+                              ? 'Gejala yang dipilih belum cocok dengan indikasi pada dataset; perlu ditinjau penyuluh.'
+                              : 'Belum ada gejala awal yang dipilih untuk menghasilkan indikasi penyakit.',
                         ),
                         const SizedBox(height: 8),
                         Align(
@@ -824,6 +853,7 @@ class _SihamaShellState extends State<SihamaShell> {
     );
   }
 
+  /// Membuka rincian pesanan pada layar khusus.
   void _showOrderDetails(BuildContext context, MarketOrder order) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -833,6 +863,7 @@ class _SihamaShellState extends State<SihamaShell> {
     );
   }
 
+  /// Menandai notifikasi terbaca lalu membuka laporan atau pesanan terkait.
   Future<void> _openNotification(SihamaNotification notification) async {
     try {
       if (!notification.isRead) {
@@ -871,6 +902,7 @@ class _SihamaShellState extends State<SihamaShell> {
     }
   }
 
+  /// Membuka chat untuk laporan terpilih atau laporan terbaru.
   void _openConversation([CropReport? report]) {
     final conversationReport =
         report ?? (_reports.isEmpty ? null : _reports.first);
@@ -898,6 +930,7 @@ class _SihamaShellState extends State<SihamaShell> {
     );
   }
 
+  /// Memuat pilihan gejala dan, untuk penyuluh, referensi diagnosis sebelum edit.
   Future<void> _editReport(CropReport report) async {
     List<DiagnosisReference> diagnoses = const [];
     List<Symptom> symptoms;
@@ -939,6 +972,7 @@ class _SihamaShellState extends State<SihamaShell> {
     }
   }
 
+  /// Meminta konfirmasi lalu menghapus laporan melalui repositori.
   Future<void> _deleteReport(CropReport report) async {
     if (!await _confirmDelete(context, 'laporan ${report.id}')) return;
     await _runMutation(
@@ -947,6 +981,7 @@ class _SihamaShellState extends State<SihamaShell> {
     );
   }
 
+  /// Membuka formulir produk dan menyimpan hasilnya jika dikonfirmasi.
   Future<void> _createProduct() async {
     final product = await Navigator.of(context).push<MarketProduct>(
       MaterialPageRoute<MarketProduct>(
@@ -962,6 +997,7 @@ class _SihamaShellState extends State<SihamaShell> {
     }
   }
 
+  /// Membentuk pesanan dari keranjang dan bukti pembayaran, lalu menyimpannya.
   Future<MarketOrder?> _checkoutOrder(
     List<MarketOrderItem> items,
     ReportImage paymentProof, {
@@ -989,6 +1025,7 @@ class _SihamaShellState extends State<SihamaShell> {
     return saved ? order : null;
   }
 
+  /// Memperbarui stok dengan mempertahankan atribut produk lainnya.
   Future<bool> _changeProductStock(MarketProduct product, int stock) {
     return _runMutation('Stok ${product.name} diperbarui.', () {
       return _repository.updateProduct(
@@ -1007,6 +1044,7 @@ class _SihamaShellState extends State<SihamaShell> {
     });
   }
 
+  /// Memperbarui status pesanan melalui repositori.
   Future<bool> _updateOrder(MarketOrder order, String status) async {
     return _runMutation(
       'Status pesanan ${order.id} diperbarui.',
@@ -1014,6 +1052,7 @@ class _SihamaShellState extends State<SihamaShell> {
     );
   }
 
+  /// Membuka formulir edit produk dan menyimpan perubahan.
   Future<void> _editProduct(MarketProduct product) async {
     final updated = await Navigator.of(context).push<MarketProduct>(
       MaterialPageRoute<MarketProduct>(
@@ -1031,6 +1070,7 @@ class _SihamaShellState extends State<SihamaShell> {
     }
   }
 
+  /// Meminta konfirmasi lalu menghapus produk yang memiliki ID tersimpan.
   Future<void> _deleteProduct(MarketProduct product) async {
     final id = product.id;
     if (id == null ||
@@ -1043,6 +1083,7 @@ class _SihamaShellState extends State<SihamaShell> {
     );
   }
 
+  /// Membuat profil baru atau memperbarui profil yang sudah ada.
   Future<void> _saveProfile(FarmerProfile profile) async {
     await _runMutation(
       _profile == null
@@ -1054,6 +1095,7 @@ class _SihamaShellState extends State<SihamaShell> {
     );
   }
 
+  /// Membuka formulir profil dengan nama akun sebagai pengganti nama kosong.
   Future<void> _editProfile() async {
     final existingProfile = _profile;
     final profileForEdit =
@@ -1081,6 +1123,7 @@ class _SihamaShellState extends State<SihamaShell> {
     if (profile != null) await _saveProfile(profile);
   }
 
+  /// Meminta konfirmasi dan verifikasi sebelum menghapus profil atau akun.
   Future<void> _deleteProfile() async {
     final profile = _profile;
     final subject = profile == null ? 'akun pelapor' : 'akun ${profile.name}';

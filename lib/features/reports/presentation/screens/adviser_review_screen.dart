@@ -1,5 +1,8 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Membawa laporan, produk, repositori, dan aksi untuk layar peninjauan.
+/// OOP: pewarisan dari [StatefulWidget] serta komposisi dengan model dan
+/// layanan; tampilan dinamis diimplementasikan polimorfik oleh kelas State.
 class _AdviserReportScreen extends StatefulWidget {
   const _AdviserReportScreen({
     required this.report,
@@ -15,10 +18,14 @@ class _AdviserReportScreen extends StatefulWidget {
   final Future<bool> Function(CropReport report) onSave;
   final VoidCallback onOpenChat;
 
+  /// Membuat state yang mengelola proses peninjauan laporan.
   @override
   State<_AdviserReportScreen> createState() => _AdviserReportScreenState();
 }
 
+/// Mengelola pemuatan referensi, pilihan obat, dan penyimpanan tinjauan.
+/// OOP: pewarisan dari [State], enkapsulasi state privat, komposisi dengan
+/// model/controller/repositori, dan polimorfisme lewat override lifecycle/build.
 class _AdviserReportScreenState extends State<_AdviserReportScreen> {
   late String? _diagnosis = widget.report.diagnosis;
   late final TextEditingController _recommendationController =
@@ -34,6 +41,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
   bool _refreshFailed = false;
   Timer? _refreshTimer;
 
+  /// Memuat referensi awal dan menjadwalkan penyegaran berkala.
   @override
   void initState() {
     super.initState();
@@ -44,6 +52,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
     );
   }
 
+  /// Menghentikan penyegaran dan melepas controller saat layar ditutup.
   @override
   void dispose() {
     _refreshTimer?.cancel();
@@ -51,6 +60,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
     super.dispose();
   }
 
+  /// Mencari referensi yang cocok dengan diagnosis aktif.
   DiagnosisReference? get _selectedDiagnosisReference {
     for (final reference in _diagnosisReferences) {
       if (reference.name == _diagnosis) return reference;
@@ -58,6 +68,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
     return null;
   }
 
+  /// Membuka pemilih diagnosis dan menyesuaikan pilihan obatnya.
   Future<void> _openDiagnosisPicker() async {
     final selected = await showModalBottomSheet<DiagnosisReference>(
       context: context,
@@ -77,6 +88,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
     });
   }
 
+  /// Memuat referensi diagnosis dan menyelaraskan obat diagnosis terpilih.
   Future<void> _loadDiagnosisReferences() async {
     setState(() {
       _loadingDiagnosisReferences = true;
@@ -104,6 +116,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
     }
   }
 
+  /// Mengambil ulang referensi, produk, dan laporan tanpa menimpa data saat gagal.
   Future<void> _refreshReviewData() async {
     if (_isRefreshingData || _loadingDiagnosisReferences) return;
     _isRefreshingData = true;
@@ -136,6 +149,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
     }
   }
 
+  /// Memvalidasi tinjauan, menyelaraskan obat referensi, lalu menyimpan laporan.
   Future<void> _save() async {
     final diagnosis = _selectedDiagnosisReference;
     if (diagnosis == null || _recommendationController.text.trim().isEmpty) {
@@ -161,6 +175,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
     try {
       final selectedMedicineIds = _selectedProductIds.toList();
       final currentMedicineIds = diagnosis.medicineIds.toSet();
+      // Simpan relasi obat pada referensi hanya bila daftar pilihan memang berubah.
       if (currentMedicineIds.length != selectedMedicineIds.length ||
           !currentMedicineIds.containsAll(selectedMedicineIds)) {
         await widget.repository.updateDiagnosisReference(
@@ -187,6 +202,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
     }
   }
 
+  /// Merender detail laporan dan kendali peninjauan penyuluh.
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: _surface,

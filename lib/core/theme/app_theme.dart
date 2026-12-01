@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Menyediakan konfigurasi tema statis; bukan objek domain atau konsep OOP.
 abstract final class AppTheme {
   static final ThemeData light = ThemeData(
     useMaterial3: true,

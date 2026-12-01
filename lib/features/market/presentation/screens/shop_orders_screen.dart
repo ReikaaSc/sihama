@@ -1,5 +1,6 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Tab pesanan mewarisi `StatefulWidget`; callback mengabstraksi perubahan status.
 class _ShopOrdersTab extends StatefulWidget {
   const _ShopOrdersTab({
     required this.orders,
@@ -12,13 +13,17 @@ class _ShopOrdersTab extends StatefulWidget {
   final Future<bool> Function(MarketOrder order, String status) onUpdateOrder;
 
   @override
+  /// Membuat state filter pesanan untuk tab toko.
   State<_ShopOrdersTab> createState() => _ShopOrdersTabState();
 }
 
+/// Menyimpan filter status lokal dan menavigasi ke rincian pesanan.
+/// State dienkapsulasi dan mewarisi siklus hidup Flutter.
 class _ShopOrdersTabState extends State<_ShopOrdersTab> {
   String _statusFilter = 'Semua';
 
   @override
+  /// Menampilkan pesanan yang sesuai filter status terpilih.
   Widget build(BuildContext context) {
     final statuses = ['Semua', 'Dipesan', 'Diproses', 'Dikirim', 'Selesai'];
     final orders = widget.orders.where(
@@ -86,6 +91,7 @@ class _ShopOrdersTabState extends State<_ShopOrdersTab> {
     );
   }
 
+  /// Membuka halaman detail untuk pesanan yang dipilih.
   Future<void> _showOrderDetails(MarketOrder order) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -98,12 +104,14 @@ class _ShopOrdersTabState extends State<_ShopOrdersTab> {
   }
 }
 
+/// Kartu ringkasan mewarisi `StatelessWidget` dan memakai komposisi presentasional.
 class _ShopOrderCard extends StatelessWidget {
   const _ShopOrderCard({required this.order, required this.onTap});
 
   final MarketOrder order;
   final VoidCallback onTap;
 
+  /// Merender pelanggan, status, jumlah item, dan nilai pesanan.
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 9),
@@ -166,6 +174,7 @@ class _ShopOrderCard extends StatelessWidget {
   );
 }
 
+/// Halaman detail mewarisi `StatelessWidget`; callback mengabstraksi aksi status.
 class _ShopOrderDetailScreen extends StatelessWidget {
   const _ShopOrderDetailScreen({
     required this.order,
@@ -175,6 +184,7 @@ class _ShopOrderDetailScreen extends StatelessWidget {
   final MarketOrder order;
   final Future<bool> Function(MarketOrder order, String status) onUpdateOrder;
 
+  /// Menyajikan detail dan alur status, termasuk konfirmasi pembatalan.
   @override
   Widget build(BuildContext context) {
     const steps = ['Dipesan', 'Diproses', 'Dikirim', 'Selesai'];
@@ -451,6 +461,7 @@ class _ShopOrderDetailScreen extends StatelessWidget {
               height: 46,
               child: FilledButton(
                 onPressed: () async {
+                  // Navigasi ditutup hanya setelah perubahan status tersimpan.
                   final saved = await onUpdateOrder(order, nextStatus);
                   if (saved && context.mounted) Navigator.of(context).pop();
                 },
@@ -485,6 +496,7 @@ class _ShopOrderDetailScreen extends StatelessWidget {
                   ),
                 );
                 if (cancel == true && context.mounted) {
+                  // Pengembalian stok ditangani callback saat pembatalan disimpan.
                   final saved = await onUpdateOrder(order, 'Dibatalkan');
                   if (saved && context.mounted) Navigator.of(context).pop();
                 }

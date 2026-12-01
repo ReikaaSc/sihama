@@ -1,14 +1,21 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Membawa repositori data diagnosis ke tampilan basis data penyuluh.
+/// OOP: pewarisan dari [StatefulWidget] dan komposisi dengan repositori;
+/// tampilan diimplementasikan polimorfik oleh kelas State.
 class _DiseaseDatabaseTab extends StatefulWidget {
   const _DiseaseDatabaseTab({required this.repository});
 
   final SihamaRepository repository;
 
+  /// Membuat pengelola state untuk tab basis data ini.
   @override
   State<_DiseaseDatabaseTab> createState() => _DiseaseDatabaseTabState();
 }
 
+/// Mengelola pemuatan, penyegaran, pencarian, dan perubahan referensi diagnosis.
+/// OOP: pewarisan dari [State], enkapsulasi melalui state privat, komposisi
+/// dengan repositori/controller, serta polimorfisme lewat override lifecycle/build.
 class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
   final _searchController = TextEditingController();
   List<DiagnosisReference> _entries = [];
@@ -19,6 +26,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
   bool _refreshFailed = false;
   bool _isFetchingEntries = false;
 
+  /// Memuat data awal dan memulai pemeriksaan perubahan berkala.
   @override
   void initState() {
     super.initState();
@@ -29,6 +37,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     );
   }
 
+  /// Menghentikan timer dan melepas controller saat tab dilepas.
   @override
   void dispose() {
     _refreshTimer?.cancel();
@@ -36,6 +45,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     super.dispose();
   }
 
+  /// Mengambil seluruh referensi awal dan menyimpan status berhasil/gagal.
   Future<void> _loadEntries() async {
     if (_isFetchingEntries) return;
     _isFetchingEntries = true;
@@ -58,6 +68,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     }
   }
 
+  /// Mengambil ulang referensi dan hanya memperbarui tampilan jika ada perubahan.
   Future<void> _refreshEntries() async {
     if (_isFetchingEntries) return;
     _isFetchingEntries = true;
@@ -77,6 +88,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     }
   }
 
+  /// Membandingkan seluruh isi entri untuk mendeteksi perubahan data.
   bool _sameDiagnosisEntries(
     List<DiagnosisReference> current,
     List<DiagnosisReference> updated,
@@ -85,6 +97,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     for (var index = 0; index < current.length; index++) {
       final oldEntry = current[index];
       final newEntry = updated[index];
+      // Urutan ikut dibandingkan karena daftar yang ditampilkan mengikuti hasil repositori.
       if (oldEntry.id != newEntry.id ||
           oldEntry.slug != newEntry.slug ||
           oldEntry.name != newEntry.name ||
@@ -103,6 +116,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     return true;
   }
 
+  /// Memeriksa kesamaan ID sekaligus urutannya.
   bool _sameIdList(List<int> first, List<int> second) {
     if (first.length != second.length) return false;
     for (var index = 0; index < first.length; index++) {
@@ -111,6 +125,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     return true;
   }
 
+  /// Menangani kegagalan penyegaran berkala tanpa mengulang notifikasi terus-menerus.
   Future<void> _pollEntries() async {
     try {
       await _refreshEntries();
@@ -123,6 +138,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     }
   }
 
+  /// Menambah atau mengubah referensi sesuai hasil dialog.
   Future<void> _editEntry([DiagnosisReference? entry]) async {
     final updated = await showDialog<DiagnosisReference>(
       context: context,
@@ -154,6 +170,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     }
   }
 
+  /// Meminta konfirmasi lalu menghapus referensi dari repositori.
   Future<void> _deleteEntry(DiagnosisReference entry) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -188,6 +205,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     }
   }
 
+  /// Menampilkan status pemuatan, kesalahan, atau daftar referensi yang tersaring.
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -217,6 +235,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
     final query = _searchController.text.trim().toLowerCase();
     final categories = _entries.map((entry) => entry.category).toSet().toList()
       ..sort();
+    // Pencarian mencakup identitas dan ringkasan isi tiap referensi.
     final entries = _entries.where((entry) {
       final matchesCategory =
           _categoryFilter == 'Semua' || entry.category == _categoryFilter;
@@ -373,6 +392,9 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
   }
 }
 
+/// Menampilkan satu bagian detail referensi, opsional sebagai daftar berpoin.
+/// OOP: pewarisan dari [StatelessWidget], enkapsulasi konfigurasi final, dan
+/// polimorfisme melalui override [build].
 class _DiagnosisDetail extends StatelessWidget {
   const _DiagnosisDetail({
     required this.label,
@@ -384,6 +406,7 @@ class _DiagnosisDetail extends StatelessWidget {
   final String value;
   final bool splitSemicolon;
 
+  /// Menyusun label dan isi detail, atau menyembunyikannya jika kosong.
   @override
   Widget build(BuildContext context) {
     if (value.trim().isEmpty) return const SizedBox.shrink();
@@ -442,20 +465,28 @@ class _DiagnosisDetail extends StatelessWidget {
     );
   }
 
+  /// Menghasilkan teks sebagai satu item atau memecahnya menurut pemisah.
   List<String> get _displayItems =>
       splitSemicolon ? _splitSemicolonItems(value) : [value.trim()];
 }
 
+/// Menyediakan referensi opsional yang akan diedit di dalam dialog.
+/// OOP: pewarisan dari [StatefulWidget] dan komposisi dengan data referensi;
+/// isi dialog dikelola polimorfik oleh kelas State.
 class _DiagnosisReferenceDialog extends StatefulWidget {
   const _DiagnosisReferenceDialog({this.entry});
 
   final DiagnosisReference? entry;
 
+  /// Membuat state formulir tambah atau ubah referensi.
   @override
   State<_DiagnosisReferenceDialog> createState() =>
       _DiagnosisReferenceDialogState();
 }
 
+/// Mengelola controller formulir dan membentuk hasil referensi yang tervalidasi.
+/// OOP: pewarisan dari [State], enkapsulasi controller privat, komposisi dengan
+/// referensi, dan polimorfisme melalui override lifecycle/build.
 class _DiagnosisReferenceDialogState extends State<_DiagnosisReferenceDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _slugController = TextEditingController(
@@ -486,6 +517,7 @@ class _DiagnosisReferenceDialogState extends State<_DiagnosisReferenceDialog> {
     text: widget.entry?.moreInfo ?? '',
   );
 
+  /// Melepas seluruh controller saat dialog ditutup.
   @override
   void dispose() {
     _slugController.dispose();
@@ -500,6 +532,7 @@ class _DiagnosisReferenceDialogState extends State<_DiagnosisReferenceDialog> {
     super.dispose();
   }
 
+  /// Membuat field formulir dengan validasi wajib opsional.
   TextFormField _field(
     TextEditingController controller,
     String label, {
@@ -521,6 +554,7 @@ class _DiagnosisReferenceDialogState extends State<_DiagnosisReferenceDialog> {
             : null),
   );
 
+  /// Memvalidasi input lalu mengembalikan objek referensi hasil formulir.
   void _save() {
     if (!_formKey.currentState!.validate()) return;
     Navigator.pop(
@@ -542,6 +576,7 @@ class _DiagnosisReferenceDialogState extends State<_DiagnosisReferenceDialog> {
     );
   }
 
+  /// Merender formulir tambah/ubah dan aksi dialog.
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(
@@ -602,20 +637,28 @@ class _DiagnosisReferenceDialogState extends State<_DiagnosisReferenceDialog> {
   );
 }
 
+/// Memecah teks berpemisah titik koma menjadi item yang sudah dirapikan.
+/// Fungsi top-level ini bukan konsep OOP.
 List<String> _splitSemicolonItems(String value) => value
     .split(';')
     .map((item) => item.trim())
     .where((item) => item.isNotEmpty)
     .toList();
 
+/// Memformat item berpemisah titik koma sebagai baris berpoin.
+/// Fungsi top-level ini bukan konsep OOP.
 String _formatSemicolonList(String value) {
   final items = _splitSemicolonItems(value);
   if (items.length <= 1) return items.isEmpty ? '' : items.first;
   return items.map((item) => '• $item').join('\n');
 }
 
+/// Mengembalikan label kategori apa adanya.
+/// Fungsi top-level ini bukan konsep OOP.
 String _diagnosisCategoryLabel(String category) => category;
 
+/// Memilih ikon yang mewakili kategori referensi diagnosis.
+/// Fungsi top-level ini bukan konsep OOP.
 IconData _diagnosisCategoryIcon(String category) => switch (category) {
   'Hama' => Icons.pest_control_outlined,
   'Kekurangan nutrisi' || 'Kelebihan nutrisi' => Icons.eco_outlined,

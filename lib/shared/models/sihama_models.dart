@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+/// Data laporan tanaman beserta gejala dan hasil peninjauannya.
+/// OOP: enkapsulasi data melalui model immutable.
 class CropReport {
   const CropReport({
     required this.id,
@@ -14,6 +16,7 @@ class CropReport {
     this.diagnosisReferenceId,
     this.adviserId,
     this.symptomIds = const [],
+    this.preliminaryIndications = const [],
     this.recommendation,
   });
 
@@ -28,14 +31,17 @@ class CropReport {
   final int? diagnosisReferenceId;
   final String? adviserId;
   final List<int> symptomIds;
+  final List<String> preliminaryIndications;
   final String? recommendation;
 
+  /// Membuat salinan laporan dengan nilai yang dipilih diperbarui.
   CropReport copyWith({
     String? status,
     String? diagnosis,
     int? diagnosisReferenceId,
     String? adviserId,
     List<int>? symptomIds,
+    List<String>? preliminaryIndications,
     String? recommendation,
   }) => CropReport(
     id: id,
@@ -49,9 +55,12 @@ class CropReport {
     diagnosisReferenceId: diagnosisReferenceId ?? this.diagnosisReferenceId,
     adviserId: adviserId ?? this.adviserId,
     symptomIds: symptomIds ?? this.symptomIds,
+    preliminaryIndications:
+        preliminaryIndications ?? this.preliminaryIndications,
     recommendation: recommendation ?? this.recommendation,
   );
 
+  /// Mengubah laporan menjadi peta untuk penyimpanan atau pertukaran data.
   Map<String, Object?> toMap() => {
     'id': id,
     'crop': crop,
@@ -64,9 +73,11 @@ class CropReport {
     'diagnosis_reference_id': diagnosisReferenceId,
     'adviser_id': adviserId,
     'symptom_ids': symptomIds,
+    'preliminary_indications': preliminaryIndications,
     'recommendation': recommendation,
   };
 
+  /// Membentuk laporan dari peta hasil pembacaan sumber data.
   factory CropReport.fromMap(Map<String, Object?> map) {
     final photo = map['photo_bytes'];
     return CropReport(
@@ -85,11 +96,15 @@ class CropReport {
       diagnosisReferenceId: map['diagnosis_reference_id'] as int?,
       adviserId: map['adviser_id'] as String?,
       symptomIds: (map['symptom_ids'] as List<int>?) ?? const [],
+      preliminaryIndications:
+          (map['preliminary_indications'] as List<String>?) ?? const [],
       recommendation: map['recommendation'] as String?,
     );
   }
 }
 
+/// Data produk yang ditawarkan pada pasar SIHAMA.
+/// OOP: enkapsulasi data melalui model immutable.
 class MarketProduct {
   const MarketProduct({
     this.id,
@@ -113,6 +128,7 @@ class MarketProduct {
   final String? createdBy;
   final bool isOwnedByCurrentUser;
 
+  /// Mengubah produk menjadi peta dengan nama kolom penyimpanan.
   Map<String, Object?> toMap() => {
     if (id != null) 'id': id,
     'name': name,
@@ -123,6 +139,7 @@ class MarketProduct {
     'photo_bytes': photoBytes,
   };
 
+  /// Membentuk produk dari peta hasil pembacaan sumber data.
   factory MarketProduct.fromMap(Map<String, Object?> map) {
     final photo = map['photo_bytes'];
     return MarketProduct(
@@ -143,6 +160,8 @@ class MarketProduct {
   }
 }
 
+/// Data profil petani, penyuluh, atau mitra toko.
+/// OOP: enkapsulasi data melalui model immutable.
 class FarmerProfile {
   const FarmerProfile({
     this.id = 1,
@@ -168,6 +187,7 @@ class FarmerProfile {
   final String shopName;
   final String legality;
 
+  /// Mengubah profil menjadi peta untuk penyimpanan.
   Map<String, Object?> toMap() => {
     'id': id,
     'name': name,
@@ -181,6 +201,7 @@ class FarmerProfile {
     'legality': legality,
   };
 
+  /// Membentuk profil dari peta hasil pembacaan sumber data.
   factory FarmerProfile.fromMap(Map<String, Object?> map) => FarmerProfile(
     id: map['id']! as int,
     name: map['name']! as String,
@@ -195,6 +216,8 @@ class FarmerProfile {
   );
 }
 
+/// Rincian satu jenis produk dalam pesanan.
+/// OOP: enkapsulasi data dan perhitungan subtotal.
 class MarketOrderItem {
   const MarketOrderItem({
     required this.productId,
@@ -208,8 +231,10 @@ class MarketOrderItem {
   final int quantity;
   final int unitPrice;
 
+  /// Menghitung subtotal berdasarkan jumlah dan harga satuan.
   int get total => quantity * unitPrice;
 
+  /// Mengubah rincian item menjadi peta penyimpanan.
   Map<String, Object?> toMap() => {
     'product_id': productId,
     'product_name': productName,
@@ -217,6 +242,7 @@ class MarketOrderItem {
     'unit_price': unitPrice,
   };
 
+  /// Membentuk item pesanan dari peta hasil pembacaan sumber data.
   factory MarketOrderItem.fromMap(Map<String, Object?> map) => MarketOrderItem(
     productId: map['product_id']! as int,
     productName: map['product_name']! as String,
@@ -225,6 +251,8 @@ class MarketOrderItem {
   );
 }
 
+/// Data pesanan beserta item, pelanggan, dan bukti pembayarannya.
+/// OOP: enkapsulasi data dan komposisi melalui daftar MarketOrderItem.
 class MarketOrder {
   const MarketOrder({
     required this.id,
@@ -248,8 +276,10 @@ class MarketOrder {
   final String deliveryAddress;
   final Uint8List? transferProofBytes;
 
+  /// Menjumlahkan subtotal seluruh item pesanan.
   int get total => items.fold(0, (sum, item) => sum + item.total);
 
+  /// Membuat salinan pesanan dengan status baru bila diberikan.
   MarketOrder copyWith({String? status}) => MarketOrder(
     id: id,
     customerName: customerName,
@@ -262,6 +292,7 @@ class MarketOrder {
     transferProofBytes: transferProofBytes,
   );
 
+  /// Mengubah pesanan menjadi peta; itemnya diserialisasi sebagai JSON.
   Map<String, Object?> toMap() => {
     'id': id,
     'customer_name': customerName,
@@ -275,6 +306,7 @@ class MarketOrder {
     'transfer_proof_bytes': transferProofBytes,
   };
 
+  /// Membentuk pesanan serta itemnya dari peta hasil pembacaan sumber data.
   factory MarketOrder.fromMap(Map<String, Object?> map) {
     final decodedItems = jsonDecode(map['items']! as String) as List<dynamic>;
     return MarketOrder(
@@ -300,6 +332,8 @@ class MarketOrder {
   }
 }
 
+/// Pesan yang dikirim dalam percakapan terkait laporan.
+/// OOP: enkapsulasi data melalui model immutable.
 class ChatMessage {
   const ChatMessage({
     this.id,
@@ -317,6 +351,7 @@ class ChatMessage {
   final String text;
   final DateTime sentAt;
 
+  /// Mengubah pesan menjadi peta untuk penyimpanan.
   Map<String, Object?> toMap() => {
     if (id != null) 'id': id,
     'report_id': reportId,
@@ -326,6 +361,7 @@ class ChatMessage {
     'sent_at': sentAt.toIso8601String(),
   };
 
+  /// Membentuk pesan dari peta hasil pembacaan sumber data.
   factory ChatMessage.fromMap(Map<String, Object?> map) => ChatMessage(
     id: map['id'] as int?,
     reportId: map['report_id']! as String,
@@ -336,6 +372,8 @@ class ChatMessage {
   );
 }
 
+/// Referensi penyakit berikut gejala dan produk yang terkait.
+/// OOP: enkapsulasi data dan komposisi melalui daftar ID relasi.
 class DiagnosisReference {
   const DiagnosisReference({
     this.id,
@@ -365,6 +403,7 @@ class DiagnosisReference {
   final List<int> symptomIds;
   final List<int> medicineIds;
 
+  /// Membuat salinan referensi dengan daftar relasi yang diperbarui.
   DiagnosisReference copyWith({
     List<int>? symptomIds,
     List<int>? medicineIds,
@@ -383,6 +422,7 @@ class DiagnosisReference {
     medicineIds: medicineIds ?? this.medicineIds,
   );
 
+  /// Mengubah referensi menjadi peta untuk penyimpanan atau pertukaran data.
   Map<String, Object?> toMap() => {
     if (id != null) 'id': id,
     'slug': slug,
@@ -398,6 +438,7 @@ class DiagnosisReference {
     'medicine_ids': medicineIds,
   };
 
+  /// Membentuk referensi dari peta hasil pembacaan sumber data.
   factory DiagnosisReference.fromMap(Map<String, Object?> map) =>
       DiagnosisReference(
         id: map['id'] as int?,
@@ -415,6 +456,8 @@ class DiagnosisReference {
       );
 }
 
+/// Data satu gejala yang dapat dikaitkan dengan laporan atau penyakit.
+/// OOP: enkapsulasi data melalui model immutable.
 class Symptom {
   const Symptom({required this.id, required this.name, this.iconPath});
 
@@ -422,12 +465,14 @@ class Symptom {
   final String name;
   final String? iconPath;
 
+  /// Mengubah gejala menjadi peta untuk penyimpanan.
   Map<String, Object?> toMap() => {
     'id': id,
     'name': name,
     'icon_path': iconPath,
   };
 
+  /// Membentuk gejala dari peta hasil pembacaan sumber data.
   factory Symptom.fromMap(Map<String, Object?> map) => Symptom(
     id: map['id']! as int,
     name: map['name']! as String,
@@ -435,6 +480,8 @@ class Symptom {
   );
 }
 
+/// Notifikasi terkait laporan atau pesanan pengguna.
+/// OOP: enkapsulasi data melalui model immutable.
 class SihamaNotification {
   const SihamaNotification({
     required this.id,

@@ -1,5 +1,7 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Tab daftar percakapan; mewarisi `StatefulWidget`, memakai komposisi widget
+/// dan enkapsulasi parameter layar.
 class _ConversationTab extends StatefulWidget {
   const _ConversationTab({
     required this.onBack,
@@ -14,15 +16,19 @@ class _ConversationTab extends StatefulWidget {
   final SihamaChatRepository repository;
 
   @override
+  /// Membuat state yang mengelola data daftar percakapan.
   State<_ConversationTab> createState() => _ConversationTabState();
 }
 
+/// Mengelola pemuatan berkala dan tampilan ringkasan percakapan.
+/// Pewarisan `State` memberi siklus hidup Flutter; status internal dienkapsulasi.
 class _ConversationTabState extends State<_ConversationTab> {
   final _searchController = TextEditingController();
   late Future<List<ChatMessage>> _messagesFuture;
   Timer? _refreshTimer;
 
   @override
+  /// Memuat pesan awal dan menjadwalkan penyegaran berkala.
   void initState() {
     super.initState();
     _messagesFuture = _loadMessages();
@@ -32,6 +38,7 @@ class _ConversationTabState extends State<_ConversationTab> {
     );
   }
 
+  /// Mengambil pesan untuk laporan terpilih, atau daftar kosong tanpa laporan.
   Future<List<ChatMessage>> _loadMessages() {
     final report = widget.report;
     return report == null
@@ -39,6 +46,7 @@ class _ConversationTabState extends State<_ConversationTab> {
         : widget.repository.getChatMessages(report.id);
   }
 
+  /// Meminta Future baru agar tampilan mengambil pesan terbaru.
   void _refreshMessages() {
     if (!mounted) return;
     setState(() {
@@ -47,6 +55,7 @@ class _ConversationTabState extends State<_ConversationTab> {
   }
 
   @override
+  /// Menghentikan timer dan melepas controller saat state dibuang.
   void dispose() {
     _refreshTimer?.cancel();
     _searchController.dispose();
@@ -54,6 +63,7 @@ class _ConversationTabState extends State<_ConversationTab> {
   }
 
   @override
+  /// Menyusun pencarian dan ringkasan percakapan dari data asinkron.
   Widget build(BuildContext context) {
     final report = widget.report;
     final reportCaption = report == null
@@ -244,6 +254,8 @@ class _ConversationTabState extends State<_ConversationTab> {
   }
 }
 
+/// Layar percakapan untuk satu laporan; mewarisi `StatefulWidget` dan menyusun
+/// UI melalui komposisi widget.
 class _ChatScreen extends StatefulWidget {
   const _ChatScreen({
     required this.repository,
@@ -264,9 +276,12 @@ class _ChatScreen extends StatefulWidget {
   final String currentUserName;
 
   @override
+  /// Membuat state untuk siklus hidup dan interaksi layar chat.
   State<_ChatScreen> createState() => _ChatScreenState();
 }
 
+/// Mengelola pesan, status laporan, dan pengiriman dalam siklus hidup layar.
+/// State privat dienkapsulasi; pewarisan `State` mengikuti kontrak Flutter.
 class _ChatScreenState extends State<_ChatScreen> {
   final _controller = TextEditingController();
   late Future<List<ChatMessage>> _messagesFuture;
@@ -274,10 +289,12 @@ class _ChatScreenState extends State<_ChatScreen> {
   Timer? _refreshTimer;
   bool _reportRefreshFailed = false;
 
+  /// Nama pengguna aktif dan nama lawan bicara berdasarkan peran.
   String get _myName => widget.currentUserName;
   String get _partnerName =>
       widget.role == SihamaRole.pelapor ? 'Penyuluh' : 'Pelapor';
 
+  /// Mengenali pesan sendiri dari nama teknis maupun label peran.
   bool _isOwnMessage(ChatMessage message) =>
       message.senderRole.trim().toLowerCase() ==
           widget.role.name.toLowerCase() ||
@@ -285,6 +302,7 @@ class _ChatScreenState extends State<_ChatScreen> {
           widget.role.label.toLowerCase();
 
   @override
+  /// Memulai pemuatan pesan dan penyegaran pesan/status secara berkala.
   void initState() {
     super.initState();
     _messagesFuture = widget.repository.getChatMessages(widget.reportId);
@@ -294,6 +312,7 @@ class _ChatScreenState extends State<_ChatScreen> {
     });
   }
 
+  /// Memperbarui Future pesan agar daftar memuat ulang.
   void _refreshMessages() {
     if (!mounted) return;
     setState(() {
@@ -301,8 +320,10 @@ class _ChatScreenState extends State<_ChatScreen> {
     });
   }
 
+  /// Menyinkronkan status laporan; kegagalan hanya dilaporkan sekali.
   Future<void> _refreshReportStatus() async {
     try {
+      // Cocokkan laporan aktif agar perubahan laporan lain tidak mengubah header.
       final reports = await widget.dataRepository.getReports();
       for (final report in reports) {
         if (report.id == widget.reportId &&
@@ -323,12 +344,14 @@ class _ChatScreenState extends State<_ChatScreen> {
   }
 
   @override
+  /// Menghentikan timer dan melepas controller ketika layar ditutup.
   void dispose() {
     _refreshTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
+  /// Mengirim pesan; pulihkan teks jika penyimpanan gagal.
   Future<void> _send() async {
     final value = _controller.text.trim();
     if (value.isEmpty) return;
@@ -347,6 +370,7 @@ class _ChatScreenState extends State<_ChatScreen> {
       _refreshMessages();
     } catch (error) {
       if (!mounted) return;
+      // Pertahankan draf agar pengguna dapat mencoba mengirim ulang.
       _controller.text = value;
       ScaffoldMessenger.of(
         context,
@@ -355,6 +379,7 @@ class _ChatScreenState extends State<_ChatScreen> {
   }
 
   @override
+  /// Menampilkan riwayat, status laporan, dan kolom pengiriman pesan.
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF0F4F1),
@@ -555,10 +580,13 @@ class _ChatScreenState extends State<_ChatScreen> {
   }
 }
 
+/// Kartu presentasi yang menggabungkan judul dengan isi yang disediakan.
+/// Pewarisan `StatelessWidget` dan komposisi child adalah konsep OOP yang dipakai.
 class _DetailCard extends StatelessWidget {
   const _DetailCard({required this.title, required this.child});
   final String title;
   final Widget child;
+  /// Merender wadah konsisten untuk rincian halaman.
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
@@ -581,11 +609,14 @@ class _DetailCard extends StatelessWidget {
   );
 }
 
+/// Mengubah deskripsi gejala menjadi paling banyak empat chip ringkas.
+/// Mewarisi `StatelessWidget` dan memakai komposisi; tidak ada pewarisan domain.
 class _SymptomChips extends StatelessWidget {
   const _SymptomChips({required this.description});
 
   final String description;
 
+  /// Memecah deskripsi berdasarkan tanda baca lalu merender gejala valid.
   @override
   Widget build(BuildContext context) {
     final symptoms = description
@@ -612,11 +643,14 @@ class _SymptomChips extends StatelessWidget {
   }
 }
 
+/// Banner untuk menonjolkan informasi insight pada percakapan.
+/// Mewarisi `StatelessWidget` dan memakai komposisi, bukan polimorfisme domain.
 class _InsightBanner extends StatelessWidget {
   const _InsightBanner({required this.text});
 
   final String text;
 
+  /// Merender teks insight dengan ikon dan gaya penanda.
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,

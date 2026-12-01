@@ -1,5 +1,8 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Menyediakan data awal laporan dan konteks untuk formulir penyuntingan.
+/// OOP: pewarisan dari [StatefulWidget] dan komposisi dengan model laporan
+/// serta referensi; implementasi tampilan polimorfik ada pada kelas State.
 class _ReportFormDialog extends StatefulWidget {
   const _ReportFormDialog({
     required this.report,
@@ -13,10 +16,14 @@ class _ReportFormDialog extends StatefulWidget {
   final List<DiagnosisReference> diagnoses;
   final List<Symptom> symptoms;
 
+  /// Membuat state formulir untuk menyimpan perubahan sementara.
   @override
   State<_ReportFormDialog> createState() => _ReportFormDialogState();
 }
 
+/// Mengelola isian, validasi, dan hasil penyuntingan laporan.
+/// OOP: pewarisan dari [State], enkapsulasi melalui field privat, komposisi
+/// dengan controller/model, dan polimorfisme lewat override lifecycle/build.
 class _ReportFormDialogState extends State<_ReportFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _locationController = TextEditingController(
@@ -34,12 +41,15 @@ class _ReportFormDialogState extends State<_ReportFormDialog> {
   late final Set<int> _selectedSymptomIds = {...widget.report.symptomIds};
   String? _diagnosis;
 
+  /// Menentukan apakah formulir menampilkan kendali khusus penyuluh.
   bool get _isAdviser => widget.role == SihamaRole.penyuluh;
 
+  /// Mengisi ID referensi lama dari nama diagnosis jika ID belum tersimpan.
   @override
   void initState() {
     super.initState();
     if (_diagnosisReferenceId == null && widget.report.diagnosis != null) {
+      // Pemadanan ini menjaga kompatibilitas data laporan yang hanya menyimpan nama.
       for (final reference in widget.diagnoses) {
         if (reference.name == widget.report.diagnosis) {
           _diagnosisReferenceId = reference.id;
@@ -50,6 +60,7 @@ class _ReportFormDialogState extends State<_ReportFormDialog> {
     _diagnosis = widget.report.diagnosis;
   }
 
+  /// Melepas controller ketika dialog tidak lagi digunakan.
   @override
   void dispose() {
     _locationController.dispose();
@@ -58,6 +69,7 @@ class _ReportFormDialogState extends State<_ReportFormDialog> {
     super.dispose();
   }
 
+  /// Menyusun isian laporan dan mengembalikan hasil setelah validasi berhasil.
   @override
   Widget build(BuildContext context) {
     return AlertDialog(

@@ -5,20 +5,25 @@ import 'package:sihama/features/auth/domain/entities/auth_submission_result.dart
 import 'package:sihama/features/auth/domain/entities/sihama_role.dart';
 import 'package:sihama/features/auth/domain/repositories/auth_repository.dart';
 
+/// Implementasi autentikasi SIHAMA yang mendelegasikan operasi ke Supabase.
+/// OOP: merealisasikan abstraksi [AuthRepository] (polimorfisme) dan mengomposisi klien.
 class SupabaseAuthService implements AuthRepository {
   SupabaseAuthService(this._client);
 
   final SupabaseClient _client;
 
+  /// Mengambil email pengguna saat ini dari sesi Supabase.
   @override
   String? get currentEmail => _client.auth.currentUser?.email;
 
+  /// Mengambil nama lengkap dari metadata pengguna jika tidak kosong.
   @override
   String? get currentName {
     final value = _client.auth.currentUser?.userMetadata?['full_name'];
     return value is String && value.trim().isNotEmpty ? value.trim() : null;
   }
 
+  /// Memverifikasi ulang kata sandi sebelum meminta fungsi penghapusan akun.
   @override
   Future<void> deleteCurrentAccount(String password) async {
     final user = _client.auth.currentUser;
@@ -38,10 +43,12 @@ class SupabaseAuthService implements AuthRepository {
       throw StateError('Verifikasi kata sandi gagal untuk akun ini.');
     }
 
+    // Penghapusan dilakukan server-side; sesi lokal ditutup setelah fungsi berhasil.
     await _client.functions.invoke('delete-account');
     await _client.auth.signOut(scope: SignOutScope.local);
   }
 
+  /// Meminta email reset dengan URI pengalihan aplikasi dan membungkus galat Auth.
   @override
   Future<void> requestPasswordReset(String email) async {
     try {
@@ -58,6 +65,7 @@ class SupabaseAuthService implements AuthRepository {
     }
   }
 
+  /// Memperbarui kata sandi pengguna pada sesi yang sedang aktif.
   @override
   Future<void> updatePassword(String password) async {
     try {
@@ -71,6 +79,7 @@ class SupabaseAuthService implements AuthRepository {
     }
   }
 
+  /// Menjalankan pendaftaran atau login dan mengembalikan peran akun.
   @override
   Future<AuthSubmissionResult> submit({
     required bool registering,
@@ -80,6 +89,7 @@ class SupabaseAuthService implements AuthRepository {
   }) async {
     try {
       if (registering) {
+        // Pendaftaran menyimpan nama pada metadata dan menunggu konfirmasi email bila perlu.
         final response = await _client.auth.signUp(
           email: email,
           password: password,
@@ -105,6 +115,7 @@ class SupabaseAuthService implements AuthRepository {
     return AuthSubmissionResult(role: await currentRole());
   }
 
+  /// Memuat profil peran dari basis data berdasarkan pengguna sesi aktif.
   @override
   Future<SihamaRole?> currentRole() async {
     final user = _client.auth.currentUser;
@@ -122,6 +133,7 @@ class SupabaseAuthService implements AuthRepository {
     return SihamaRole.fromAccessRole(profile['access_role'] as String);
   }
 
+  /// Mendelegasikan proses keluar ke Supabase.
   @override
   Future<void> signOut() => _client.auth.signOut();
 }

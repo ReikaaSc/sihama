@@ -18,16 +18,21 @@ import 'core/theme/app_theme.dart';
 import 'core/config/supabase_config.dart';
 import 'shared/domain/repositories/sihama_repository.dart';
 
+/// Widget akar yang mengatur sesi, autentikasi, dan tampilan utama SIHAMA.
+/// OOP: pewarisan dari [StatefulWidget] dan komposisi widget serta repositori.
 class SihamaApp extends StatefulWidget {
   const SihamaApp({super.key, this.repository, this.imagePicker});
 
   final SihamaRepository? repository;
   final ReportImagePicker? imagePicker;
 
+  /// Membuat state privat untuk mengelola siklus hidup aplikasi.
   @override
   State<SihamaApp> createState() => _SihamaAppState();
 }
 
+/// Menyimpan status sesi dan merangkai layanan koneksi serta layar aplikasi.
+/// OOP: enkapsulasi state dan komposisi layanan/repository.
 class _SihamaAppState extends State<SihamaApp> {
   SihamaRole? _role;
   final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -45,10 +50,12 @@ class _SihamaAppState extends State<SihamaApp> {
   bool _isPasswordRecovery = false;
   Object? _startupError;
 
+  /// Menyiapkan listener autentikasi/koneksi dalam mode daring.
   @override
   void initState() {
     super.initState();
     if (_onlineMode) {
+      // Pantau perubahan sesi dan jangkauan Supabase; mode demo melewati setup ini.
       _authStateSubscription = Supabase.instance.client.auth.onAuthStateChange
           .listen(_onAuthStateChanged);
       _internetConnection = InternetConnection.createInstance(
@@ -81,6 +88,7 @@ class _SihamaAppState extends State<SihamaApp> {
     }
   }
 
+  /// Memilih layar berdasarkan status pemulihan, autentikasi, dan peran.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -116,6 +124,7 @@ class _SihamaAppState extends State<SihamaApp> {
     );
   }
 
+  /// Memperbarui indikator koneksi dan memberi umpan balik setelah frame aktif.
   void _onInternetStatusChanged(InternetStatus status) {
     if (!mounted || status == _internetStatus) return;
     setState(() => _internetStatus = status);
@@ -150,6 +159,7 @@ class _SihamaAppState extends State<SihamaApp> {
     });
   }
 
+  /// Memulihkan peran dari sesi Supabase dan menyimpan kegagalan untuk layar retry.
   Future<void> _restoreSession({bool showLoading = true}) async {
     if (showLoading && mounted) {
       setState(() {
@@ -174,6 +184,7 @@ class _SihamaAppState extends State<SihamaApp> {
     }
   }
 
+  /// Mengarahkan UI sesuai peristiwa sesi autentikasi dari Supabase.
   void _onAuthStateChanged(AuthState state) {
     if (!mounted) return;
     if (state.event == AuthChangeEvent.passwordRecovery) {
@@ -192,6 +203,7 @@ class _SihamaAppState extends State<SihamaApp> {
     }
   }
 
+  /// Menutup alur pemulihan kata sandi dan memuat kembali peran pengguna.
   Future<void> _completePasswordRecovery() async {
     final role = await _authService!.currentRole();
     if (!mounted) return;
@@ -202,6 +214,7 @@ class _SihamaAppState extends State<SihamaApp> {
     });
   }
 
+  /// Membatalkan pemulihan dengan mengakhiri sesi lokal.
   Future<void> _cancelPasswordRecovery() async {
     await _authService?.signOut();
     if (!mounted) return;
@@ -211,12 +224,14 @@ class _SihamaAppState extends State<SihamaApp> {
     });
   }
 
+  /// Mengakhiri sesi dan membersihkan media lokal yang tersimpan.
   Future<void> _logout() async {
     await _authService?.signOut();
     _clearCachedMedia();
     if (mounted) setState(() => _role = null);
   }
 
+  /// Menghapus akun melalui layanan autentikasi lalu mereset state pengguna.
   Future<void> _deleteAccount(String password) async {
     final authService = _authService;
     if (authService == null) {
@@ -227,6 +242,7 @@ class _SihamaAppState extends State<SihamaApp> {
     if (mounted) setState(() => _role = null);
   }
 
+  /// Mengosongkan cache media khusus repository Supabase.
   void _clearCachedMedia() {
     final repository = _repository;
     if (repository is SupabaseSihamaRepository) {
@@ -234,6 +250,7 @@ class _SihamaAppState extends State<SihamaApp> {
     }
   }
 
+  /// Membatalkan listener dan koneksi saat state aplikasi dilepas.
   @override
   void dispose() {
     unawaited(_authStateSubscription?.cancel());
@@ -243,9 +260,12 @@ class _SihamaAppState extends State<SihamaApp> {
   }
 }
 
+/// Layar transisi saat sesi awal sedang diperiksa.
+/// OOP: pewarisan dari [StatelessWidget] dan komposisi widget tampilan.
 class _SihamaLoadingScreen extends StatelessWidget {
   const _SihamaLoadingScreen();
 
+  /// Menampilkan identitas SIHAMA bersama indikator proses pemuatan.
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF3F7F4),
@@ -292,12 +312,15 @@ class _SihamaLoadingScreen extends StatelessWidget {
   );
 }
 
+/// Menampilkan kesalahan pemulihan sesi dan menyediakan aksi untuk mencoba lagi.
+/// OOP: pewarisan dari [StatelessWidget] serta komposisi widget.
 class _StartupErrorScreen extends StatelessWidget {
   const _StartupErrorScreen({required this.error, required this.onRetry});
 
   final Object error;
   final VoidCallback onRetry;
 
+  /// Menyusun pesan kegagalan beserta tombol pemulihan sesi.
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Center(

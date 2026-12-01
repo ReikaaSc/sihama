@@ -1,5 +1,6 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Form checkout mewarisi `StatefulWidget`; callback mengabstraksi aksi UI.
 class _MarketCheckoutScreen extends StatefulWidget {
   const _MarketCheckoutScreen({
     required this.items,
@@ -23,9 +24,12 @@ class _MarketCheckoutScreen extends StatefulWidget {
   onPlaceOrder;
 
   @override
+  /// Membuat state untuk input dan alur checkout.
   State<_MarketCheckoutScreen> createState() => _MarketCheckoutScreenState();
 }
 
+/// Mengelola input checkout dan status penyimpanan secara terenkapsulasi.
+/// Mewarisi siklus hidup `State` dan merangkai field melalui komposisi widget.
 class _MarketCheckoutScreenState extends State<_MarketCheckoutScreen> {
   final _formKey = GlobalKey<FormState>();
   String? _selectedReportId;
@@ -42,9 +46,11 @@ class _MarketCheckoutScreenState extends State<_MarketCheckoutScreen> {
   String? _proofError;
   bool _saving = false;
 
+  /// Menghitung total dari item pesanan yang diterima.
   int get _total => widget.items.fold(0, (total, item) => total + item.total);
 
   @override
+  /// Melepas seluruh controller saat form checkout ditutup.
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
@@ -53,6 +59,7 @@ class _MarketCheckoutScreenState extends State<_MarketCheckoutScreen> {
   }
 
   @override
+  /// Menampilkan pilihan laporan, data pengiriman, bukti transfer, dan total.
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _surface,
@@ -321,6 +328,7 @@ class _MarketCheckoutScreenState extends State<_MarketCheckoutScreen> {
     );
   }
 
+  /// Memilih dan memvalidasi berkas bukti sebelum menampilkannya.
   Future<void> _pickProof() async {
     try {
       final image = await widget.imagePicker();
@@ -349,6 +357,7 @@ class _MarketCheckoutScreenState extends State<_MarketCheckoutScreen> {
     }
   }
 
+  /// Memvalidasi form dan bukti sebelum meminta callback membuat pesanan.
   Future<void> _placeOrder() async {
     if (!_formKey.currentState!.validate()) return;
     final proof = _proof;
@@ -358,6 +367,7 @@ class _MarketCheckoutScreenState extends State<_MarketCheckoutScreen> {
     }
     setState(() => _saving = true);
     try {
+      // Callback memisahkan UI checkout dari implementasi penyimpanan pesanan.
       final order = await widget.onPlaceOrder(
         proof: proof,
         reportId: _selectedReportId!,
@@ -372,6 +382,8 @@ class _MarketCheckoutScreenState extends State<_MarketCheckoutScreen> {
   }
 }
 
+/// Pembungkus mewarisi `StatefulWidget` dan menyegarkan laporan/produk.
+/// Abstraksi builder memisahkan pembaruan data dari komposisi isi layar.
 class _RefreshingReportScreen extends StatefulWidget {
   const _RefreshingReportScreen({
     required this.report,
@@ -391,10 +403,13 @@ class _RefreshingReportScreen extends StatefulWidget {
   builder;
 
   @override
+  /// Membuat state untuk penyegaran data laporan dan produk.
   State<_RefreshingReportScreen> createState() =>
       _RefreshingReportScreenState();
 }
 
+/// Mengelola snapshot laporan/produk dan mencegah penyegaran bertumpuk.
+/// State dienkapsulasi dalam turunan `State` Flutter.
 class _RefreshingReportScreenState extends State<_RefreshingReportScreen> {
   late CropReport _report = widget.report;
   late List<MarketProduct> _products = widget.products;
@@ -403,6 +418,7 @@ class _RefreshingReportScreenState extends State<_RefreshingReportScreen> {
   bool _refreshFailed = false;
 
   @override
+  /// Menjadwalkan pemutakhiran data ketika layar aktif.
   void initState() {
     super.initState();
     _refreshTimer = Timer.periodic(
@@ -412,15 +428,18 @@ class _RefreshingReportScreenState extends State<_RefreshingReportScreen> {
   }
 
   @override
+  /// Membatalkan timer agar tidak berjalan setelah layar dibuang.
   void dispose() {
     _refreshTimer?.cancel();
     super.dispose();
   }
 
+  /// Mengambil ulang laporan dan produk; abaikan permintaan yang bertumpuk.
   Future<void> _refreshData() async {
     if (_isRefreshing) return;
     _isRefreshing = true;
     try {
+      // Ambil kedua sumber agar rekomendasi dan status memakai snapshot terbaru.
       final reports = await widget.repository.getReports();
       final products = await widget.repository.getProducts();
       if (!mounted) return;
@@ -444,10 +463,12 @@ class _RefreshingReportScreenState extends State<_RefreshingReportScreen> {
   }
 
   @override
+  /// Meneruskan data terkini ke pembangun layar yang diinjeksi.
   Widget build(BuildContext context) =>
       widget.builder(context, _report, _products);
 }
 
+/// Detail pesanan mewarisi `StatefulWidget`; repository diinjeksi lewat komposisi.
 class _OrderDetailScreen extends StatefulWidget {
   const _OrderDetailScreen({required this.order, required this.repository});
 
@@ -455,9 +476,12 @@ class _OrderDetailScreen extends StatefulWidget {
   final SihamaRepository repository;
 
   @override
+  /// Membuat state untuk detail pesanan yang dapat diperbarui.
   State<_OrderDetailScreen> createState() => _OrderDetailScreenState();
 }
 
+/// Menyegarkan detail pesanan dan membandingkan snapshot untuk pembaruan UI.
+/// Pewarisan `State` dan enkapsulasi menjaga siklus hidup serta data layar.
 class _OrderDetailScreenState extends State<_OrderDetailScreen> {
   late MarketOrder _order = widget.order;
   Timer? _refreshTimer;
@@ -465,6 +489,7 @@ class _OrderDetailScreenState extends State<_OrderDetailScreen> {
   bool _refreshFailed = false;
 
   @override
+  /// Memulai penyegaran pesanan berkala.
   void initState() {
     super.initState();
     _refreshTimer = Timer.periodic(
@@ -474,11 +499,13 @@ class _OrderDetailScreenState extends State<_OrderDetailScreen> {
   }
 
   @override
+  /// Menghentikan timer pembaruan saat layar dilepas.
   void dispose() {
     _refreshTimer?.cancel();
     super.dispose();
   }
 
+  /// Mengambil pesanan terbaru dan hanya memicu rebuild jika berubah.
   Future<void> _refreshOrder() async {
     if (_isRefreshing) return;
     _isRefreshing = true;
@@ -492,6 +519,7 @@ class _OrderDetailScreenState extends State<_OrderDetailScreen> {
         }
       }
       if (!mounted) return;
+      // Bandingkan seluruh nilai bersarang agar tidak membangun ulang data sama.
       if (latestOrder != null && !_sameOrder(_order, latestOrder)) {
         setState(() => _order = latestOrder!);
       }
@@ -507,9 +535,11 @@ class _OrderDetailScreenState extends State<_OrderDetailScreen> {
     }
   }
 
+  /// Membandingkan dua pesanan melalui representasi map masing-masing.
   bool _sameOrder(MarketOrder first, MarketOrder second) =>
       _sameOrderValue(first.toMap(), second.toMap());
 
+  /// Membandingkan nilai bersarang pada map/list secara rekursif.
   bool _sameOrderValue(Object? first, Object? second) {
     if (identical(first, second)) return true;
     if (first is Map && second is Map) {
@@ -533,6 +563,7 @@ class _OrderDetailScreenState extends State<_OrderDetailScreen> {
   }
 
   @override
+  /// Menampilkan status perjalanan dan rincian pesanan terbaru.
   Widget build(BuildContext context) {
     final order = _order;
     final steps = ['Dipesan', 'Diproses', 'Dikirim', 'Selesai'];

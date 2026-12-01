@@ -1,5 +1,6 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+/// Form layar mewarisi `StatefulWidget`; pemilih foto diinjeksi lewat komposisi.
 class _ProductFormScreen extends StatefulWidget {
   const _ProductFormScreen({this.product, required this.imagePicker});
 
@@ -7,9 +8,12 @@ class _ProductFormScreen extends StatefulWidget {
   final ReportImagePicker imagePicker;
 
   @override
+  /// Membuat state input produk dan foto.
   State<_ProductFormScreen> createState() => _ProductFormScreenState();
 }
 
+/// Mengelola input produk, kategori, dan foto secara terenkapsulasi.
+/// Mewarisi siklus hidup `State` Flutter.
 class _ProductFormScreenState extends State<_ProductFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(
@@ -35,6 +39,7 @@ class _ProductFormScreenState extends State<_ProductFormScreen> {
   ];
 
   @override
+  /// Mengisi foto awal dari produk yang sedang diedit.
   void initState() {
     super.initState();
     final bytes = widget.product?.photoBytes;
@@ -42,6 +47,7 @@ class _ProductFormScreenState extends State<_ProductFormScreen> {
   }
 
   @override
+  /// Melepas controller input setelah form ditutup.
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
@@ -50,6 +56,7 @@ class _ProductFormScreenState extends State<_ProductFormScreen> {
     super.dispose();
   }
 
+  /// Memilih foto produk, memvalidasi berkas, dan memperbarui pratinjau.
   Future<void> _pickImage() async {
     try {
       final image = await widget.imagePicker();
@@ -75,6 +82,7 @@ class _ProductFormScreenState extends State<_ProductFormScreen> {
     }
   }
 
+  /// Memvalidasi form lalu mengembalikan objek produk ke pemanggil.
   void _save() {
     if (!_formKey.currentState!.validate()) return;
     if (_image == null) {
@@ -99,6 +107,7 @@ class _ProductFormScreenState extends State<_ProductFormScreen> {
   }
 
   @override
+  /// Menyusun field produk, pratinjau foto, dan aksi penyimpanan.
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: _surface,
     appBar: AppBar(
@@ -275,15 +284,19 @@ class _ProductFormScreenState extends State<_ProductFormScreen> {
   );
 }
 
+/// Dialog ringkas mewarisi `StatefulWidget` untuk mengubah data utama produk.
 class _ProductFormDialog extends StatefulWidget {
   const _ProductFormDialog({required this.product});
 
   final MarketProduct? product;
 
   @override
+  /// Membuat state field untuk dialog produk.
   State<_ProductFormDialog> createState() => _ProductFormDialogState();
 }
 
+/// Menyimpan input produk pada dialog selama proses edit/tambah.
+/// State dienkapsulasi dan mewarisi `State` Flutter.
 class _ProductFormDialogState extends State<_ProductFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(
@@ -305,6 +318,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
   ];
 
   @override
+  /// Melepas controller saat dialog selesai.
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
@@ -313,6 +327,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
   }
 
   @override
+  /// Menampilkan field kategori, harga, stok, dan aksi simpan.
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.product == null ? 'Tambah produk' : 'Edit produk'),
@@ -382,6 +397,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
         FilledButton(
           onPressed: () {
             if (!_formKey.currentState!.validate()) return;
+            // Bangun model dari nilai tervalidasi dan kembalikan lewat Navigator.
             Navigator.pop(
               context,
               MarketProduct(

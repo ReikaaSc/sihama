@@ -3,9 +3,12 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:sihama/features/diagnosis/domain/preliminary_diagnosis.dart';
 import 'package:sihama/shared/domain/repositories/sihama_repository.dart';
 import 'package:sihama/shared/models/sihama_models.dart';
 
+/// Implementasi repositori SIHAMA yang mengakses Supabase dan penyimpanan media.
+/// OOP: mengimplementasikan abstraksi repositori; komposisi melalui SupabaseClient.
 class SupabaseSihamaRepository
     implements SihamaRepository, SihamaChatRepository {
   SupabaseSihamaRepository(this._client);
@@ -14,8 +17,10 @@ class SupabaseSihamaRepository
   final SupabaseClient _client;
   final Map<String, Uint8List> _downloadedMedia = {};
 
+  /// Mengosongkan cache media yang diunduh.
   void clearCachedMedia() => _downloadedMedia.clear();
 
+  /// Mengambil ID akun aktif; operasi terlindungi memerlukan autentikasi.
   String get _userId {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
@@ -25,14 +30,19 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Inisialisasi tidak diperlukan karena Supabase dikelola di luar repositori.
   Future<void> initialize() async {}
 
   @override
+  /// Mengambil laporan dan relasi gejala, lalu menghitung indikasi dari dataset.
   Future<List<CropReport>> getReports() async {
     final rows = await _client
         .from('reports')
         .select('*, report_symptoms(symptom_id)')
         .order('date', ascending: false);
+    final references = await getDiagnosisReferences();
+    final symptoms = await getSymptoms();
+    // Indikasi dihitung dari relasi yang dibaca, bukan disimpan sebagai kolom laporan.
     return Future.wait(
       rows.map((row) async {
         final values = Map<String, Object?>.from(row);
@@ -44,12 +54,20 @@ class SupabaseSihamaRepository
             .toList();
         final photoPath = values.remove('photo_path') as String?;
         values['photo_bytes'] = await _download(photoPath);
-        return CropReport.fromMap(values);
+        final report = CropReport.fromMap(values);
+        return report.copyWith(
+          preliminaryIndications: preliminaryIndications(
+            selectedSymptomIds: report.symptomIds,
+            symptoms: symptoms,
+            references: references,
+          ),
+        );
       }),
     );
   }
 
   @override
+  /// Membuat laporan, mengunggah foto opsional, lalu menyimpan relasi gejalanya.
   Future<void> createReport(CropReport report) async {
     final existing = await _client
         .from('reports')
@@ -74,6 +92,7 @@ class SupabaseSihamaRepository
       await _client.from('reports').insert(values);
       await _syncReportSymptoms(report.id, report.symptomIds);
     } catch (error, stackTrace) {
+      // Jika penyimpanan data gagal, hapus media yang sempat diunggah.
       final duplicate = await _client
           .from('reports')
           .select('owner_id')
@@ -88,6 +107,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Memperbarui laporan dan fotonya sambil mempertahankan pemilik data.
   Future<void> updateReport(CropReport report) async {
     final existing = await _client
         .from('reports')
@@ -100,6 +120,7 @@ class SupabaseSihamaRepository
     final isOwner = existing['owner_id'] == _userId;
     String? uploadedPath;
     if (report.photoBytes != null && isOwner) {
+      // Unggah dengan nama baru agar foto lama tetap tersedia bila pembaruan gagal.
       uploadedPath = _mediaPath(
         'reports',
         '${report.id}-${DateTime.now().microsecondsSinceEpoch}',
@@ -127,6 +148,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Menghapus laporan dan membersihkan foto terkait dari bucket.
   Future<void> deleteReport(String id) async {
     final existing = await _client
         .from('reports')
@@ -145,6 +167,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Mengambil diagnosis beserta relasi gejala dan obat.
   Future<List<DiagnosisReference>> getDiagnosisReferences() async {
     final rows = await _client
         .from('diseases')
@@ -170,6 +193,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Mengambil daftar gejala yang diurutkan berdasarkan nama.
   Future<List<Symptom>> getSymptoms() async {
     final rows = await _client
         .from('symptoms')
@@ -181,6 +205,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Membuat diagnosis lalu menyimpan relasi gejala dan obatnya.
   Future<void> createDiagnosisReference(DiagnosisReference reference) async {
     final inserted = await _client
         .from('diseases')
@@ -193,6 +218,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Memperbarui diagnosis yang ada dan menyegarkan relasi gejala serta obat.
   Future<void> updateDiagnosisReference(DiagnosisReference reference) async {
     final updated = await _client
         .from('diseases')
@@ -208,6 +234,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Menghapus diagnosis berdasarkan slug legacy.
   Future<void> deleteDiagnosisReference(String slug) async {
     final deleted = await _client
         .from('diseases')
@@ -220,6 +247,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Mengambil produk dan mengunduh foto yang belum tersedia di cache.
   Future<List<MarketProduct>> getProducts() async {
     final rows = await _client.from('products').select().order('name');
     return Future.wait(
@@ -234,6 +262,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Membuat produk, mengunggah foto opsional, dan membersihkan jika gagal.
   Future<int> createProduct(MarketProduct product) async {
     final values = product.toMap()
       ..remove('photo_bytes')
@@ -247,6 +276,7 @@ class SupabaseSihamaRepository
     final bytes = product.photoBytes;
     if (bytes == null) return id;
 
+    // Jika unggah atau pembaruan path foto gagal, batalkan data produk parsial.
     final photoPath = _mediaPath('products', '$id', bytes);
     try {
       await _upload(photoPath, bytes);
@@ -271,6 +301,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Memperbarui produk dan mengganti foto tanpa menghapus salinan lama lebih awal.
   Future<void> updateProduct(MarketProduct product) async {
     final id = product.id;
     if (id == null) throw ArgumentError.value(id, 'product.id');
@@ -312,6 +343,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Menghapus produk dan foto terkait dari penyimpanan.
   Future<void> deleteProduct(int id) async {
     final existing = await _client
         .from('products')
@@ -330,6 +362,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Mengambil pesanan dan memuat byte bukti transfer bila tersedia.
   Future<List<MarketOrder>> getOrders() async {
     final rows = await _client
         .from('market_orders')
@@ -359,6 +392,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Mengunggah bukti transfer lalu meminta server membuat pesanan secara atomik.
   Future<void> createOrder(MarketOrder order) async {
     if (order.items.isEmpty) {
       throw ArgumentError.value(order.items, 'order.items');
@@ -394,11 +428,13 @@ class SupabaseSihamaRepository
         },
       );
     } catch (error, stackTrace) {
+      // Rollback media unggahan jika transaksi pesanan di server ditolak.
       await _removeAfterFailure(proofPath, error, stackTrace);
     }
   }
 
   @override
+  /// Meminta server memvalidasi dan memperbarui status pesanan.
   Future<void> updateOrder(MarketOrder order) async {
     await _client.rpc(
       'update_market_order_status',
@@ -407,6 +443,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Mengambil profil akun aktif beserta detail sesuai peran aksesnya.
   Future<FarmerProfile?> getProfile() async {
     final row = await _client
         .from('farmer_profiles')
@@ -436,6 +473,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Membuat atau mengganti profil pengguna dan detail spesifik perannya.
   Future<void> createProfile(FarmerProfile profile) async {
     await _client
         .from('farmer_profiles')
@@ -447,6 +485,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Memperbarui profil pengguna aktif dan detail spesifik perannya.
   Future<void> updateProfile(FarmerProfile profile) async {
     final updated = await _client
         .from('farmer_profiles')
@@ -458,11 +497,13 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Menolak penghapusan langsung karena akun memerlukan verifikasi kata sandi.
   Future<void> deleteProfile(int id) => throw StateError(
     'Penghapusan profil $id harus melalui verifikasi kata sandi akun.',
   );
 
   @override
+  /// Mengambil notifikasi dan membentuk judul dari laporan atau pesanan terkait.
   Future<List<SihamaNotification>> getNotifications() async {
     final rows = await _client
         .from('notifications')
@@ -485,6 +526,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Menandai notifikasi sebagai sudah dibaca di Supabase.
   Future<void> markNotificationRead(int id) async {
     final updated = await _client
         .from('notifications')
@@ -494,6 +536,7 @@ class SupabaseSihamaRepository
     if (updated.isEmpty) throw StateError('Notifikasi tidak ditemukan.');
   }
 
+  /// Menyelaraskan ulang relasi gejala dari teks referensi diagnosis.
   Future<void> _syncDiseaseSymptoms(
     int diseaseId,
     DiagnosisReference reference,
@@ -506,6 +549,7 @@ class SupabaseSihamaRepository
         .toList();
     await _client.from('disease_symptoms').delete().eq('disease_id', diseaseId);
     if (names.isEmpty) return;
+    // Pastikan nama gejala tersedia sebelum mengambil ID untuk relasi.
     await _client
         .from('symptoms')
         .upsert(
@@ -525,6 +569,7 @@ class SupabaseSihamaRepository
         );
   }
 
+  /// Mengganti seluruh relasi obat yang terhubung ke penyakit.
   Future<void> _syncDiseaseMedicines(
     int diseaseId,
     List<int> medicineIds,
@@ -550,6 +595,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Mengambil pesan percakapan satu laporan berdasarkan waktu kirim.
   Future<List<ChatMessage>> getChatMessages(String reportId) async {
     final rows = await _client
         .from('chat_messages')
@@ -563,6 +609,7 @@ class SupabaseSihamaRepository
   }
 
   @override
+  /// Menyimpan pesan untuk akun aktif setelah mengabaikan teks kosong.
   Future<void> addChatMessage(ChatMessage message) async {
     final text = message.text.trim();
     if (text.isEmpty) return;
@@ -576,6 +623,7 @@ class SupabaseSihamaRepository
     });
   }
 
+  /// Memetakan atribut umum profil ke kolom Supabase.
   Map<String, Object?> _profileValues(FarmerProfile profile) => {
     'name': profile.name,
     'role': profile.role,
@@ -584,6 +632,7 @@ class SupabaseSihamaRepository
     'address': profile.address,
   };
 
+  /// Menyelaraskan relasi gejala hanya jika daftar ID mengalami perubahan.
   Future<void> _syncReportSymptoms(
     String reportId,
     List<int> symptomIds,
@@ -599,6 +648,7 @@ class SupabaseSihamaRepository
       return;
     }
 
+    // Tabel relasi diperbarui sebagai satu set agar tidak meninggalkan tautan lama.
     await _client.from('report_symptoms').delete().eq('report_id', reportId);
     if (desiredIds.isNotEmpty) {
       await _client
@@ -616,14 +666,17 @@ class SupabaseSihamaRepository
     }
   }
 
+  /// Memetakan laporan ke kolom Supabase dan mengubah nama FK diagnosis.
   Map<String, Object?> _reportValues(CropReport report) {
     final values = report.toMap()
       ..remove('photo_bytes')
       ..remove('symptom_ids');
+    values.remove('preliminary_indications');
     values['disease_id'] = values.remove('diagnosis_reference_id');
     return values;
   }
 
+  /// Memetakan atribut diagnosis ke kolom tabel diseases.
   Map<String, Object?> _diseaseValues(DiagnosisReference reference) => {
     'legacy_slug': reference.slug,
     'name': reference.name,
@@ -637,6 +690,7 @@ class SupabaseSihamaRepository
     'more_info': reference.moreInfo,
   };
 
+  /// Menyimpan detail profil tambahan sesuai peran akun yang tercatat di server.
   Future<void> _saveRoleProfile(FarmerProfile profile) async {
     final role = await _client
         .from('farmer_profiles')
@@ -658,11 +712,13 @@ class SupabaseSihamaRepository
     }
   }
 
+  /// Membentuk path media yang dipisahkan menurut folder, akun, dan ID.
   String _mediaPath(String folder, String id, Uint8List bytes) {
     final extension = _extensionFor(bytes);
     return '$folder/$_userId/$id$extension';
   }
 
+  /// Mengenali format PNG atau JPEG dari signature byte file.
   String _extensionFor(Uint8List bytes) {
     if (bytes.length >= 8 &&
         bytes[0] == 0x89 &&
@@ -680,9 +736,11 @@ class SupabaseSihamaRepository
     throw const FormatException('Format foto harus JPG atau PNG.');
   }
 
+  /// Memilih MIME type berdasarkan ekstensi path media.
   String _contentType(String path) =>
       path.endsWith('.png') ? 'image/png' : 'image/jpeg';
 
+  /// Mengunggah media dan menyimpan byte-nya di cache lokal.
   Future<void> _upload(String path, Uint8List bytes) async {
     await _client.storage
         .from(_bucket)
@@ -698,6 +756,7 @@ class SupabaseSihamaRepository
     _downloadedMedia[path] = bytes;
   }
 
+  /// Mengambil media dari cache atau mengunduhnya dari bucket.
   Future<Uint8List?> _download(String? path) async {
     if (path == null || path.isEmpty) return null;
     final cached = _downloadedMedia[path];
@@ -707,12 +766,14 @@ class SupabaseSihamaRepository
     return bytes;
   }
 
+  /// Menghapus media dari bucket dan cache jika path tersedia.
   Future<void> _remove(String? path) async {
     if (path == null || path.isEmpty) return;
     await _client.storage.from(_bucket).remove([path]);
     _downloadedMedia.remove(path);
   }
 
+  /// Membersihkan unggahan gagal, lalu meneruskan error awal beserta stack trace.
   Future<Never> _removeAfterFailure(
     String? path,
     Object error,
