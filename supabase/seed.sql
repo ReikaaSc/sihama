@@ -1,5 +1,5 @@
--- Seed SIHAMA diagnosis reference data. Existing records are preserved.
-insert into public.diagnosis_references (slug, name, category, short_description, affected_plant_parts, growth_phase, first_symptoms, typical_causes, more_info)
+-- Mengisi referensi diagnosis SIHAMA. Data yang sudah ada tetap dipertahankan.
+insert into public.referensi_diagnosis (slug, nama, kategori, deskripsi_singkat, bagian_tanaman_terdampak, fase_pertumbuhan, gejala_awal, penyebab_umum, info_lanjutan)
 values
   ('anthracnose', 'Antraknosa', 'Penyakit / jamur', 'Penyakit jamur dengan bercak cokelat cekung dan tidak beraturan, sering berpola seperti sasaran (cincin konsentris); dalam kondisi lembap dapat terbentuk massa spora yang lengket.', 'Daun; batang; kadang-kadang bunga', 'Semua fase, terutama saat cuaca lembap', 'Bercak cokelat kecil dan cekung pada daun atau batang', 'Kondisi lembap berkepanjangan, terutama pada budidaya luar ruang atau kelembapan udara dalam ruang yang tinggi; spora jamur menyebar melalui percikan air', ''),
   ('bakterielle-blattflecken-welke', 'Bercak daun bakteri / layu bakteri', 'Penyakit / jamur', 'Infeksi bakteri yang lebih jarang (bukan jamur), dengan bercak yang awalnya tampak seperti basah/translusen lalu berubah cokelat kehitaman, kadang dikelilingi halo kuning; tidak ada lapisan seperti tepung atau kapas sebagaimana pada jamur.', 'Daun', 'Semua fase', 'Bercak kecil translusen seperti basah pada daun', 'Bakteri masuk melalui luka (gigitan serangga atau pemangkasan saat pelatihan) atau percikan air; kondisi lembap mendukung perkembangbiakan dan penyebarannya', ''),
@@ -82,60 +82,36 @@ values
   ('zinkmangel', 'Kekurangan seng', 'Kekurangan nutrisi', 'Kekurangan mikronutrien yang tidak mudah berpindah, dengan ruas pendek, daun baru kecil dan berubah bentuk, serta klorosis antartulang daun di titik tumbuh.', 'Titik tumbuh baru; daun paling atas', 'Fase pertumbuhan vegetatif', 'Daun baru di ujung kecil dan sedikit berubah bentuk; area antar tulang daun pada pertumbuhan termuda agak pucat', 'pH terlalu tinggi menghambat penyerapan Zn; kelebihan fosfor menggeser seng; kekurangan Zn nyata dalam substrat sangat jarang', '')
 on conflict (slug) do nothing;
 
-insert into public.products (name, category, price, stock)
-select 'Kocide 54 WDG', 'Bakterisida', 85000, 42
-where not exists (
-  select 1 from public.products where name = 'Kocide 54 WDG'
-);
-
-insert into public.products (name, category, price, stock)
-select 'Nordox 56 WP', 'Bakterisida', 72000, 4
-where not exists (
-  select 1 from public.products where name = 'Nordox 56 WP'
-);
-
-insert into public.products (name, category, price, stock)
-select 'Score 250 EC', 'Fungisida', 142000, 18
-where not exists (
-  select 1 from public.products where name = 'Score 250 EC'
-);
-
-insert into public.products (name, category, price, stock)
-select 'Dithane M-45 80 WP', 'Fungisida', 68000, 3
-where not exists (
-  select 1 from public.products where name = 'Dithane M-45 80 WP'
-);
-
-insert into public.diseases (
-  legacy_slug, name, category, description, general_treatment,
-  affected_plant_parts, growth_phase, first_symptoms, typical_causes, more_info
+insert into public.penyakit (
+  slug_lama, nama, kategori, deskripsi, penanganan_umum,
+  bagian_tanaman_terdampak, fase_pertumbuhan, gejala_awal, penyebab_umum, info_lanjutan
 )
-select slug, name, category, short_description, typical_causes,
-       affected_plant_parts, growth_phase, first_symptoms, typical_causes, more_info
-from public.diagnosis_references
-on conflict (legacy_slug) do update
-set name = excluded.name,
-    category = excluded.category,
-    description = excluded.description,
-    general_treatment = excluded.general_treatment,
-    affected_plant_parts = excluded.affected_plant_parts,
-    growth_phase = excluded.growth_phase,
-    first_symptoms = excluded.first_symptoms,
-    typical_causes = excluded.typical_causes,
-    more_info = excluded.more_info;
+select slug, nama, kategori, deskripsi_singkat, penyebab_umum,
+       bagian_tanaman_terdampak, fase_pertumbuhan, gejala_awal, penyebab_umum, info_lanjutan
+from public.referensi_diagnosis
+on conflict (slug_lama) do update
+set nama = excluded.nama,
+    kategori = excluded.kategori,
+    deskripsi = excluded.deskripsi,
+    penanganan_umum = excluded.penanganan_umum,
+    bagian_tanaman_terdampak = excluded.bagian_tanaman_terdampak,
+    fase_pertumbuhan = excluded.fase_pertumbuhan,
+    gejala_awal = excluded.gejala_awal,
+    penyebab_umum = excluded.penyebab_umum,
+    info_lanjutan = excluded.info_lanjutan;
 
-insert into public.symptoms (name)
-select distinct trim(symptom)
-from public.diagnosis_references reference
-cross join lateral regexp_split_to_table(reference.first_symptoms, ';') symptom
-where trim(symptom) <> ''
-on conflict (name) do nothing;
+insert into public.gejala (nama)
+select distinct trim(gejala)
+from public.referensi_diagnosis reference
+cross join lateral regexp_split_to_table(reference.gejala_awal, ';') gejala
+where trim(gejala) <> ''
+on conflict (nama) do nothing;
 
-insert into public.disease_symptoms (disease_id, symptom_id)
-select disease.id, symptom.id
-from public.diagnosis_references reference
-join public.diseases disease on disease.legacy_slug = reference.slug
-cross join lateral regexp_split_to_table(reference.first_symptoms, ';') symptom_name
-join public.symptoms symptom on symptom.name = trim(symptom_name)
-where trim(symptom_name) <> ''
+insert into public.penyakit_gejala (penyakit_id, gejala_id)
+select penyakit.id, gejala.id
+from public.referensi_diagnosis reference
+join public.penyakit penyakit on penyakit.slug_lama = reference.slug
+cross join lateral regexp_split_to_table(reference.gejala_awal, ';') nama_gejala
+join public.gejala gejala on gejala.nama = trim(nama_gejala)
+where trim(nama_gejala) <> ''
 on conflict do nothing;

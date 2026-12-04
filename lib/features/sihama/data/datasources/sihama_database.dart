@@ -24,7 +24,7 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
     final databasePath = path.join(await getDatabasesPath(), 'sihama.db');
     _database = await openDatabase(
       databasePath,
-      version: 13,
+      version: 14,
       onCreate: (db, version) async {
         // Bentuk skema lokal beserta data awal yang dipakai untuk demo.
         await db.execute('''
@@ -77,30 +77,6 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
           'description': 'Daun menguning di beberapa bagian.',
           'date': DateTime(2025, 6, 18, 8, 24).toIso8601String(),
           'status': 'Diajukan',
-        });
-        batch.insert('products', {
-          'name': 'Kocide 54 WDG',
-          'category': 'Bakterisida',
-          'price': 85000,
-          'stock': 42,
-        });
-        batch.insert('products', {
-          'name': 'Nordox 56 WP',
-          'category': 'Bakterisida',
-          'price': 72000,
-          'stock': 4,
-        });
-        batch.insert('products', {
-          'name': 'Score 250 EC',
-          'category': 'Fungisida',
-          'price': 142000,
-          'stock': 18,
-        });
-        batch.insert('products', {
-          'name': 'Dithane M-45 80 WP',
-          'category': 'Fungisida',
-          'price': 68000,
-          'stock': 3,
         });
         _addSampleOrders(batch);
         _addSampleChatMessages(batch);
@@ -200,6 +176,18 @@ class SihamaDatabase implements SihamaRepository, SihamaChatRepository {
           await _syncDiseases(db);
           await _migrateReportSymptoms(db);
           await _migrateOrderItems(db);
+        }
+        if (oldVersion < 14) {
+          await db.delete(
+            'products',
+            where: 'name IN (?, ?, ?, ?)',
+            whereArgs: [
+              'Kocide 54 WDG',
+              'Nordox 56 WP',
+              'Score 250 EC',
+              'Dithane M-45 80 WP',
+            ],
+          );
         }
       },
     );

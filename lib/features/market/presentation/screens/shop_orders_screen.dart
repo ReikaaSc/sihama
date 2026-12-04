@@ -49,6 +49,7 @@ class _ShopOrdersTabState extends State<_ShopOrdersTab> {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
+            // Warna chip dan teks status hanya untuk filter pesanan ini.
             children: statuses
                 .map(
                   (status) => Padding(
@@ -116,6 +117,7 @@ class _ShopOrderCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 9),
     decoration: BoxDecoration(
+      // Warna kartu ringkasan ini hanya berlaku pada satu kartu pesanan.
       color: Colors.white,
       borderRadius: BorderRadius.circular(15),
       border: Border.all(color: const Color(0xFFE5ECE6)),
@@ -196,6 +198,8 @@ class _ShopOrderDetailScreen extends StatelessWidget {
       _ => null,
     };
     return Scaffold(
+      // Warna AppBar, latar, dan teks detail adalah eksplisit untuk
+      // halaman detail pesanan masuk.
       backgroundColor: _surface,
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -347,6 +351,7 @@ class _ShopOrderDetailScreen extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               gradient: const LinearGradient(
+                // Gradien ini khusus penanda area bukti transfer pesanan.
                 colors: [Color(0xFFD7F0D3), Color(0xFFB8DF9B)],
               ),
             ),
@@ -382,6 +387,7 @@ class _ShopOrderDetailScreen extends StatelessWidget {
                 ...List.generate(steps.length, (index) {
                   final reached = active >= 0 && index <= active;
                   final current = index == active;
+                  // Warna titik dan garis hanya menampilkan progres pesanan ini.
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

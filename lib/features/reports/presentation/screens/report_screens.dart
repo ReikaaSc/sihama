@@ -45,6 +45,8 @@ class _HistoryTabState extends State<_HistoryTab> {
       };
     }).toList();
 
+    // Warna tombol, chip filter, dan teks daftar di bawah berasal dari
+    // palet shell lokal; tidak otomatis mengganti warna layar lain.
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 28),
       children: [
@@ -254,6 +256,7 @@ class _DiagnosisPickerSheetState extends State<_DiagnosisPickerSheet> {
                         (category) => Padding(
                           padding: const EdgeInsets.only(right: 7),
                           child: ChoiceChip(
+                            // Warna ini khusus pilihan kategori diagnosis pada lembar ini.
                             label: Text(
                               category,
                               style: TextStyle(
@@ -519,6 +522,7 @@ class _ReportTabState extends State<_ReportTab> {
                     width: double.infinity,
                     height: 108,
                     decoration: BoxDecoration(
+                      // Blok ini mengatur latar dan garis pilihan foto laporan saja.
                       color: const Color(0xFFF0F8F1),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
@@ -676,6 +680,7 @@ class _ReportTabState extends State<_ReportTab> {
                     children: _selectedSymptoms
                         .map(
                           (symptom) => InputChip(
+                            // Warna chip khusus gejala terpilih pada formulir laporan.
                             label: Text(symptom),
                             onDeleted: () => setState(
                               () => _selectedSymptoms.remove(symptom),
@@ -714,6 +719,7 @@ class _ReportTabState extends State<_ReportTab> {
                     key: const ValueKey('submit-report-button'),
                     onPressed: _isSubmitting ? null : _submit,
                     style: FilledButton.styleFrom(
+                      // Warna tombol kirim hanya berlaku pada aksi formulir ini.
                       backgroundColor: const Color(0xFF25833E),
                       foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(48),

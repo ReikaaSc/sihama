@@ -3,7 +3,8 @@
 enum SihamaRole {
   pelapor('Pelapor', 'budi@sihama.id'),
   penyuluh('Penyuluh', 'siti@sihama.id'),
-  mitraToko('Mitra Toko', 'tanimakmur@sihama.id');
+  mitraToko('Mitra Toko', 'tanimakmur@sihama.id'),
+  admin('Admin', '');
 
   const SihamaRole(this.label, this.demoEmail);
 
@@ -15,6 +16,7 @@ enum SihamaRole {
     SihamaRole.pelapor => 'pelapor',
     SihamaRole.penyuluh => 'penyuluh',
     SihamaRole.mitraToko => 'mitra_toko',
+    SihamaRole.admin => 'admin',
   };
 
   /// Mengubah nilai peran tersimpan menjadi enum atau menolak nilai tak dikenal.
@@ -22,6 +24,7 @@ enum SihamaRole {
     'pelapor' => SihamaRole.pelapor,
     'penyuluh' => SihamaRole.penyuluh,
     'mitra_toko' => SihamaRole.mitraToko,
+    'admin' => SihamaRole.admin,
     _ => throw FormatException('Peran SIHAMA tidak dikenal: $value'),
   };
 }

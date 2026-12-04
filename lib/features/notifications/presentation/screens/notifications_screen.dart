@@ -1,5 +1,6 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+// _ink, _green, dan _muted berasal dari palet sihama_shell.dart, bukan tema file lokal.
 /// Tab notifikasi mewarisi `StatefulWidget`; callback mengabstraksi navigasi.
 class _NotificationsTab extends StatefulWidget {
   const _NotificationsTab({
@@ -63,14 +64,18 @@ class _NotificationsTabState extends State<_NotificationsTab> {
     final notices = widget.notifications
         .where(
           (notification) => widget.role == SihamaRole.pelapor
-              ? notification.reportId != null || notification.orderId != null
+              ? notification.accountNotification ||
+                    notification.reportId != null ||
+                    notification.orderId != null
               : widget.role == SihamaRole.penyuluh
               ? notification.reportId != null
               : notification.orderId != null,
         )
         .map(
           (notification) => _SihamaNotificationItem(
-            icon: notification.orderId == null
+            icon: notification.accountNotification
+                ? Icons.info_outline
+                : notification.orderId == null
                 ? Icons.assignment_outlined
                 : Icons.shopping_bag_outlined,
             title: notification.title,
@@ -122,6 +127,7 @@ class _NotificationsTabState extends State<_NotificationsTab> {
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
+                  // Latar ini menandai pesanan yang belum dibaca; garis hanya memisahkan kartu.
                   color: trackedOrderUnread
                       ? const Color(0xFFEAF4EE)
                       : Colors.white,
@@ -155,6 +161,7 @@ class _NotificationsTabState extends State<_NotificationsTab> {
                     Text(
                       _formatPrice(trackedOrder.total),
                       style: TextStyle(
+                        // Hijau ini hanya untuk nilai total pesanan pada kartu status.
                         color: Color(0xFF18834A),
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -190,6 +197,7 @@ class _NotificationsTabState extends State<_NotificationsTab> {
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
+                  // Latar membedakan notifikasi dibaca/belum dibaca; lingkaran ikon memakai palet terpisah.
                   color: notice.isRead ? Colors.white : const Color(0xFFEAF4EE),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: const Color(0xFFE5ECE6)),

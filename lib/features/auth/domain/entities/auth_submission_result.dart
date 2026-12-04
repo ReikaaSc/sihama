@@ -22,3 +22,22 @@ class AuthFailure implements Exception {
   @override
   String toString() => message;
 }
+
+/// Ringkasan status akses aplikasi yang dimuat dari profil Supabase.
+class AuthAccountAccess {
+  const AuthAccountAccess({
+    required this.role,
+    required this.accountStatus,
+    this.latestVerificationStatus,
+    this.requestedRole,
+    this.rejectionReason,
+    this.notificationMessage,
+  });
+
+  final SihamaRole role;
+  final String accountStatus;
+  final String? latestVerificationStatus;
+  final String? requestedRole;
+  final String? rejectionReason;
+  final String? notificationMessage;
+}

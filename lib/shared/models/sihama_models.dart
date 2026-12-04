@@ -491,6 +491,7 @@ class SihamaNotification {
     this.reportId,
     this.orderId,
     this.isRead = false,
+    this.accountNotification = false,
   });
 
   final int id;
@@ -500,4 +501,5 @@ class SihamaNotification {
   final String? reportId;
   final String? orderId;
   final bool isRead;
+  final bool accountNotification;
 }

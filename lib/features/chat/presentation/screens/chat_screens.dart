@@ -72,6 +72,8 @@ class _ConversationTabState extends State<_ConversationTab> {
 
     return Column(
       children: [
+        // Warna latar tajuk dan teks berikut menggunakan palet lokal shell
+        // untuk daftar percakapan; tidak mengubah warna seluruh aplikasi.
         Container(
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(8, 8, 16, 12),
@@ -381,6 +383,8 @@ class _ChatScreenState extends State<_ChatScreen> {
   @override
   /// Menampilkan riwayat, status laporan, dan kolom pengiriman pesan.
   Widget build(BuildContext context) {
+    // Warna latar chat, tajuk AppBar, dan latar area pesan adalah eksplisit
+    // untuk halaman ini; palet _ink/_muted/_green tetap berasal dari shell.
     return Scaffold(
       backgroundColor: const Color(0xFFF0F4F1),
       appBar: AppBar(
@@ -479,6 +483,8 @@ class _ChatScreenState extends State<_ChatScreen> {
                         alignment: mine
                             ? Alignment.centerRight
                             : Alignment.centerLeft,
+                        // Blok ini hanya menentukan latar dan teks gelembung
+                        // pesan milik pengguna versus pesan mitra.
                         child: Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.all(12),
@@ -541,6 +547,7 @@ class _ChatScreenState extends State<_ChatScreen> {
           ),
           SafeArea(
             top: false,
+            // Warna berikut khusus area penyusun pesan di layar chat ini.
             child: Container(
               color: Colors.white,
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
@@ -586,11 +593,13 @@ class _DetailCard extends StatelessWidget {
   const _DetailCard({required this.title, required this.child});
   final String title;
   final Widget child;
+
   /// Merender wadah konsisten untuk rincian halaman.
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
+      // Warna kartu rincian dan garis tepinya hanya untuk kartu ini.
       color: Colors.white,
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: const Color(0xFFE4EBE5)),
@@ -631,6 +640,7 @@ class _SymptomChips extends StatelessWidget {
       children: symptoms
           .map(
             (symptom) => Chip(
+              // Warna latar chip gejala hanya berlaku pada chip percakapan.
               label: Text(symptom, style: const TextStyle(fontSize: 10)),
               visualDensity: VisualDensity.compact,
               backgroundColor: const Color(0xFFF0F5F1),
@@ -656,6 +666,7 @@ class _InsightBanner extends StatelessWidget {
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
     decoration: BoxDecoration(
+      // Palet biru berikut khusus banner insight pada percakapan.
       color: const Color(0xFFE2F0FF),
       borderRadius: BorderRadius.circular(8),
     ),

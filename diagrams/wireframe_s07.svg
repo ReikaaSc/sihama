@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="2300" viewBox="0 0 1600 2300">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="50" y="65" font-family="Arial" font-size="32" font-weight="bold" fill="#173F2D">S07 - Ubah Gejala</text>
+<rect x="55" y="80" width="1490" height="90" rx="14" fill="#EAF3EC" stroke="#28734A" stroke-width="2"/>
+<text x="75" y="112" font-family="Arial" font-size="20" fill="#22352B">Ubah Gejala</text>
+<rect x="55" y="180" width="1490" height="90" rx="14" fill="#EAF3EC" stroke="#28734A" stroke-width="2"/>
+<text x="75" y="212" font-family="Arial" font-size="20" fill="#22352B">Pelapor</text>
+<rect x="55" y="280" width="1490" height="90" rx="14" fill="#EAF3EC" stroke="#28734A" stroke-width="2"/>
+<text x="75" y="312" font-family="Arial" font-size="20" fill="#22352B">DPPL.SIHAMA.003-4</text>
+<rect x="55" y="380" width="1490" height="90" rx="14" fill="#EAF3EC" stroke="#28734A" stroke-width="2"/>
+<text x="75" y="412" font-family="Arial" font-size="20" fill="#22352B">Foto dipertahankan</text>
+<rect x="55" y="480" width="1490" height="90" rx="14" fill="#EAF3EC" stroke="#28734A" stroke-width="2"/>
+<text x="75" y="512" font-family="Arial" font-size="20" fill="#22352B">Gejala terpilih</text>
+<rect x="55" y="580" width="1490" height="90" rx="14" fill="#EAF3EC" stroke="#28734A" stroke-width="2"/>
+<text x="75" y="612" font-family="Arial" font-size="20" fill="#22352B">Simpan gejala</text>
+<rect x="55" y="680" width="1490" height="90" rx="14" fill="#EAF3EC" stroke="#28734A" stroke-width="2"/>
+<text x="75" y="712" font-family="Arial" font-size="20" fill="#22352B">Kembali</text>
+<rect x="55" y="780" width="1490" height="90" rx="14" fill="#EAF3EC" stroke="#28734A" stroke-width="2"/>
+<text x="75" y="812" font-family="Arial" font-size="20" fill="#22352B">Deskripsi tambahan dikosongkan; indikasi dihitung ulang sebelum pengiriman.</text>
+</svg>

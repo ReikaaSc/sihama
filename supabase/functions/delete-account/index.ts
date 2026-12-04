@@ -49,7 +49,7 @@ Deno.serve(async (request) => {
   try {
     const userId = userData.user.id;
     const bucket = admin.storage.from("sihama-media");
-    const prefixes = ["reports", "orders", "products"].map(
+    const prefixes = ["reports", "orders", "products", "verifikasi"].map(
       (folder) => `${folder}/${userId}`,
     );
     const pendingPrefixes = [...prefixes];
@@ -88,9 +88,9 @@ Deno.serve(async (request) => {
     }
 
     const { error: productsError } = await admin
-      .from("products")
+      .from("produk")
       .delete()
-      .eq("created_by", userId);
+      .eq("dibuat_oleh", userId);
     if (productsError) throw productsError;
 
     const { error: deleteUserError } = await admin.auth.admin.deleteUser(

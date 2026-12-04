@@ -1,12 +1,14 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+// _ink, _green, dan _muted berasal dari palet sihama_shell.dart, bukan tema file lokal.
 /// Membawa repositori data diagnosis ke tampilan basis data penyuluh.
 /// OOP: pewarisan dari [StatefulWidget] dan komposisi dengan repositori;
 /// tampilan diimplementasikan polimorfik oleh kelas State.
 class _DiseaseDatabaseTab extends StatefulWidget {
-  const _DiseaseDatabaseTab({required this.repository});
+  const _DiseaseDatabaseTab({required this.repository, required this.isActive});
 
   final SihamaRepository repository;
+  final bool isActive;
 
   /// Membuat pengelola state untuk tab basis data ini.
   @override
@@ -16,7 +18,17 @@ class _DiseaseDatabaseTab extends StatefulWidget {
 /// Mengelola pemuatan, penyegaran, pencarian, dan perubahan referensi diagnosis.
 /// OOP: pewarisan dari [State], enkapsulasi melalui state privat, komposisi
 /// dengan repositori/controller, serta polimorfisme lewat override lifecycle/build.
-class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
+class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab>
+    with WidgetsBindingObserver {
+  final _realtimeSubscriptionId =
+      'sihama-diagnosis-${DateTime.now().microsecondsSinceEpoch}';
+  static const _realtimeTables = <String>{
+    'penyakit',
+    'penyakit_gejala',
+    'penyakit_produk',
+    'gejala',
+  };
+
   final _searchController = TextEditingController();
   List<DiagnosisReference> _entries = [];
   String _categoryFilter = 'Semua';
@@ -25,22 +37,112 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
   Timer? _refreshTimer;
   bool _refreshFailed = false;
   bool _isFetchingEntries = false;
+  bool _isAppInForeground = true;
+  bool _realtimeConnected = false;
+  bool _hasShownRealtimeFallback = false;
+  Timer? _realtimeRefreshTimer;
+  SihamaRealtimeRepository? _realtimeRepository;
 
-  /// Memuat data awal dan memulai pemeriksaan perubahan berkala.
+  /// Memuat data hanya saat tab terlihat dan aplikasinya aktif.
   @override
   void initState() {
     super.initState();
-    _loadEntries();
-    _refreshTimer = Timer.periodic(
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.isActive) {
+      _loadEntries();
+      _startRealtimeWatch();
+      _syncRefreshTimer();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _DiseaseDatabaseTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive && _isAppInForeground) {
+      unawaited(_loadEntries());
+      _startRealtimeWatch();
+    } else if (oldWidget.isActive && !widget.isActive) {
+      _stopRealtimeWatch();
+    }
+    _syncRefreshTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _isAppInForeground = state == AppLifecycleState.resumed;
+    if (_isAppInForeground && widget.isActive) {
+      unawaited(_loadEntries());
+    }
+    _syncRefreshTimer();
+  }
+
+  void _syncRefreshTimer() {
+    if (!widget.isActive || !_isAppInForeground || _realtimeConnected) {
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+      return;
+    }
+    _refreshTimer ??= Timer.periodic(
       const Duration(seconds: 5),
       (_) => unawaited(_pollEntries()),
     );
   }
 
+  void _startRealtimeWatch() {
+    final repository = widget.repository;
+    if (repository is! SihamaRealtimeRepository) return;
+    final realtimeRepository = repository as SihamaRealtimeRepository;
+    _realtimeRepository = realtimeRepository;
+    realtimeRepository.subscribeToChanges(
+      subscriptionId: _realtimeSubscriptionId,
+      tables: _realtimeTables,
+      onChange: (_) {
+        if (!widget.isActive || !_isAppInForeground) return;
+        _realtimeRefreshTimer?.cancel();
+        _realtimeRefreshTimer = Timer(
+          const Duration(milliseconds: 300),
+          () => unawaited(_pollEntries()),
+        );
+      },
+      onConnectionChanged: (connected, error) {
+        if (!mounted) return;
+        _realtimeConnected = connected;
+        if (connected) {
+          _hasShownRealtimeFallback = false;
+          unawaited(_loadEntries());
+        } else if (error != null && !_hasShownRealtimeFallback) {
+          _hasShownRealtimeFallback = true;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Realtime diagnosis tidak tersedia; penyegaran 5 detik digunakan. $error',
+              ),
+            ),
+          );
+        }
+        _syncRefreshTimer();
+      },
+    );
+    _syncRefreshTimer();
+  }
+
+  void _stopRealtimeWatch() {
+    final repository = _realtimeRepository;
+    _realtimeRepository = null;
+    _realtimeConnected = false;
+    if (repository != null) {
+      unawaited(repository.unsubscribeFromChanges(_realtimeSubscriptionId));
+    }
+    _realtimeRefreshTimer?.cancel();
+    _realtimeRefreshTimer = null;
+  }
+
   /// Menghentikan timer dan melepas controller saat tab dilepas.
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
+    _stopRealtimeWatch();
     _searchController.dispose();
     super.dispose();
   }
@@ -127,6 +229,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
 
   /// Menangani kegagalan penyegaran berkala tanpa mengulang notifikasi terus-menerus.
   Future<void> _pollEntries() async {
+    if (!widget.isActive || !_isAppInForeground) return;
     try {
       await _refreshEntries();
     } catch (error) {
@@ -208,6 +311,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
   /// Menampilkan status pemuatan, kesalahan, atau daftar referensi yang tersaring.
   @override
   Widget build(BuildContext context) {
+    if (!widget.isActive) return const SizedBox.shrink();
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -294,6 +398,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
                   label: Text(_diagnosisCategoryLabel(category)),
                   selected: selected,
                   onSelected: (_) => setState(() => _categoryFilter = category),
+                  // Warna ini mengubah latar chip kategori dan teksnya pada layar diagnosis.
                   selectedColor: _green,
                   labelStyle: TextStyle(
                     color: selected ? Colors.white : _ink,
@@ -317,6 +422,7 @@ class _DiseaseDatabaseTabState extends State<_DiseaseDatabaseTab> {
             clipBehavior: Clip.antiAlias,
             child: ExpansionTile(
               leading: CircleAvatar(
+                // Latar dan ikon lingkaran ini khusus kartu referensi diagnosis.
                 backgroundColor: const Color(0xFFE7F2ED),
                 child: Icon(
                   _diagnosisCategoryIcon(entry.category),

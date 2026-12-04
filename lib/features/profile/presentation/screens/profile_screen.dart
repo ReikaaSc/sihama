@@ -1,5 +1,6 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+// _ink, _green, dan _forest berasal dari palet sihama_shell.dart, bukan tema file lokal.
 /// Kartu statistik mewarisi `StatelessWidget` dan mengomposisikan ikon/label.
 class _ProfileStat extends StatelessWidget {
   const _ProfileStat({
@@ -18,6 +19,7 @@ class _ProfileStat extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
+        // Warna ini khusus latar kartu statistik profil.
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
       ),
@@ -54,6 +56,8 @@ class _ProfileTab extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onLogout,
+    required this.canRequestVerification,
+    required this.onRequestVerification,
     required this.reportCount,
     required this.orderCount,
   });
@@ -65,6 +69,8 @@ class _ProfileTab extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final Future<void> Function()? onLogout;
+  final bool canRequestVerification;
+  final VoidCallback onRequestVerification;
   final int reportCount;
   final int orderCount;
 
@@ -100,6 +106,7 @@ class _ProfileTab extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
+            // Warna berikut mengubah kartu identitas, avatar, teks, dan ikon edit profil.
             color: _forest,
             borderRadius: BorderRadius.circular(22),
           ),
@@ -146,6 +153,36 @@ class _ProfileTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 22),
+        if (canRequestVerification) ...[
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE7F2ED),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Perlu akses Penyuluh atau Mitra Toko?',
+                  style: TextStyle(color: _ink, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'Ajukan verifikasi dan unggah dokumen. Akses akan dibuka setelah admin menyetujui.',
+                  style: TextStyle(color: _muted, height: 1.4),
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: onRequestVerification,
+                  icon: const Icon(Icons.verified_user_outlined),
+                  label: const Text('Ajukan verifikasi'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
         Row(
           children: [
             Expanded(
@@ -284,6 +321,7 @@ class _ProfileTab extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: onDelete,
           style: OutlinedButton.styleFrom(
+            // Warna merah khusus menandai tombol hapus akun dan garisnya.
             foregroundColor: const Color(0xFF9B4038),
             minimumSize: const Size.fromHeight(50),
             side: const BorderSide(color: Color(0xFFE8D6D4)),
@@ -299,7 +337,7 @@ class _ProfileTab extends StatelessWidget {
           onPressed: onLogout == null
               ? null
               : () async {
-              // Minta konfirmasi sebelum memanggil aksi logout yang diinjeksi.
+                  // Minta konfirmasi sebelum memanggil aksi logout yang diinjeksi.
                   final shouldLogout = await showDialog<bool>(
                     context: context,
                     builder: (context) => AlertDialog(
@@ -335,6 +373,7 @@ class _ProfileTab extends StatelessWidget {
                   }
                 },
           style: OutlinedButton.styleFrom(
+            // Warna merah khusus menandai tombol keluar akun dan garisnya.
             foregroundColor: const Color(0xFF9B4038),
             minimumSize: const Size.fromHeight(50),
             side: const BorderSide(color: Color(0xFFE8D6D4)),

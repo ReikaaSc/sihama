@@ -10,6 +10,20 @@ abstract interface class SihamaChatRepository {
   Future<void> addChatMessage(ChatMessage message);
 }
 
+/// Kemampuan opsional untuk menerima perubahan tabel dari Supabase Realtime.
+abstract interface class SihamaRealtimeRepository {
+  /// Berlangganan ke perubahan pada tabel yang diminta.
+  void subscribeToChanges({
+    required String subscriptionId,
+    required Set<String> tables,
+    required void Function(String table) onChange,
+    required void Function(bool connected, Object? error) onConnectionChanged,
+  });
+
+  /// Menghentikan langganan berdasarkan ID.
+  Future<void> unsubscribeFromChanges(String subscriptionId);
+}
+
 /// Kontrak operasi data utama yang dapat diterapkan oleh berbagai sumber data.
 /// OOP: abstraksi; implementasinya mendukung polimorfisme.
 abstract interface class SihamaRepository {

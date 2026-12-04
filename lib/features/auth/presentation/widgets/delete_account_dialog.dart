@@ -106,6 +106,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
       ),
       FilledButton(
         onPressed: _canSubmit ? _submit : null,
+        // Warna merah ini khusus menandai aksi penghapusan akun pada dialog.
         style: FilledButton.styleFrom(backgroundColor: const Color(0xFF9B4038)),
         child: Text(
           _secondsRemaining > 0 ? 'Tunggu ${_secondsRemaining}s' : 'Hapus akun',
@@ -138,6 +139,7 @@ Future<bool> _confirmDelete(
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
               style: FilledButton.styleFrom(
+                // Warna merah ini khusus tombol konfirmasi penghapusan data.
                 backgroundColor: const Color(0xFF9B4038),
               ),
               child: Text(confirmLabel),

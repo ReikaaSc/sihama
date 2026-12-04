@@ -2,28 +2,40 @@
 
 ## Menerapkan ke proyek SIHAMA yang sudah dipakai
 
-1. Buat backup database dan, jika memungkinkan, uji dahulu pada staging.
-2. Deploy Edge Function `delete-account` seperti langkah di bagian **Email dan siklus akun** di bawah. Function ini menggunakan Storage API sebelum menghapus pengguna, agar file benar-benar terhapus dari bucket.
-3. Di Supabase Dashboard, buka **SQL Editor → New query**, tempel seluruh isi `schema.sql`, lalu jalankan. Skrip ini memperbarui schema SIHAMA dan menghapus RPC lama yang menghapus metadata Storage lewat SQL.
-4. Jalankan `seed.sql` hanya jika database belum memiliki data referensi diagnosis/gejala dan produk contoh. Jangan seed ulang database produksi tanpa meninjau dampak datanya.
-5. Buat akun pelapor melalui aplikasi. Jika konfirmasi email aktif, konfirmasi email sebelum masuk.
-6. Buat akun penyuluh dan minimal dua akun mitra toko melalui **Authentication → Users → Add user**. Salin UUID pengguna, lalu jalankan perintah yang sesuai di SQL Editor:
+1. Buat backup database dan uji seluruh perubahan di staging terlebih dahulu. Migrasi nama tabel/kolom memerlukan pemeliharaan singkat: hentikan sementara aplikasi lama agar tidak mengirim kueri saat nama sedang diubah.
+2. Jika database sudah memakai nama tabel/kolom lama berbahasa Inggris, jalankan sekali `migrations/20261203_rename_schema_to_indonesian.sql` melalui **SQL Editor → New query**. Migrasi ini menggunakan `ALTER TABLE ... RENAME`, sehingga data dan relasi yang ada tetap dipertahankan. Jangan jalankan migrasi ini pada database kosong atau untuk kedua kalinya.
+3. Segera jalankan seluruh `schema.sql` versi terbaru. Untuk database kosong, lewati migrasi rename dan jalankan langsung `schema.sql`.
+4. Jalankan sekali `migrations/20261204_admin_verification.sql` setelah `schema.sql`. Migrasi ini menambahkan peran Admin, pengajuan verifikasi dokumen, pembatasan akun nonaktif/menunggu, notifikasi akun, dan log aktivitas.
+5. Untuk database yang sebelumnya sudah menjalankan migrasi admin, jalankan sekali `migrations/20261208_allow_admin_profile_role.sql`. Migrasi ini menghapus constraint label role lama yang menolak nilai tampilan `Admin`; hak akses tetap ditentukan oleh `peran_akses`.
+6. Jalankan sekali `migrations/20261205_realtime_publication.sql` setelah skema tersedia. Migrasi ini menambahkan tabel SIHAMA ke publication `supabase_realtime`; bila Realtime gagal tersambung, aplikasi tetap memakai penyegaran 5 detik.
+7. Deploy Edge Function `delete-account` seperti langkah di bagian **Email dan siklus akun** di bawah setelah skema baru tersedia. Function ini menggunakan Storage API sebelum menghapus pengguna, agar file benar-benar terhapus dari bucket.
+8. Untuk mengaktifkan penghapusan laporan yang tidak diambil penyuluh, ikuti bagian **Penghapusan otomatis laporan** di bawah. Deploy function dan simpan secret Vault sebelum menjalankan migrasi `migrations/20261206_expire_unclaimed_reports.sql`.
+9. Jalankan sekali `migrations/20261207_remove_demo_market_products.sql` untuk menghapus empat produk contoh tanpa pemilik yang sebelumnya dipasang melalui `seed.sql`. Produk milik toko dan rincian riwayat pesanan tetap aman.
+10. Jalankan `seed.sql` hanya jika database belum memiliki data referensi diagnosis/gejala. Seed tidak lagi menambahkan produk contoh. Jangan seed ulang database produksi tanpa meninjau dampaknya.
+11. Buat akun awal melalui aplikasi. Pendaftaran mandiri membuat akun Pelapor. Setelah masuk, pengguna dapat mengajukan verifikasi Penyuluh atau Mitra Toko dari halaman Profil.
+12. Buat akun admin awal melalui **Authentication → Users → Add user**, salin UUID pengguna, lalu jalankan satu kali dari SQL Editor dengan hak pemilik proyek:
 
    ```sql
-   update public.farmer_profiles
-   set access_role = 'penyuluh'
-   where user_id = 'UUID-PENGGUNA';
+   update public.profil_petani
+   set peran = 'Admin',
+       peran_akses = 'admin'
+   where pengguna_id = 'UUID-ADMIN';
    ```
 
-   Gunakan `mitra_toko` untuk akun mitra. Akun tidak dapat menaikkan perannya sendiri dari aplikasi.
-7. Pastikan setiap produk awal memiliki `created_by` yang menunjuk ke UUID akun toko pemiliknya. Produk seed tanpa pemilik tetap terlihat di katalog, tetapi tidak dapat dikelola atau dipesan sampai ditetapkan ke toko.
-8. Jalankan aplikasi Android. Perubahan data memerlukan koneksi internet.
+   Jangan memberi peran Admin melalui form atau memberi aplikasi klien izin mengubah `peran_akses`. Admin pertama harus dibuat oleh pemilik proyek.
+13. Admin dapat meninjau dokumen dan mengaktifkan peran melalui panel. Pengajuan yang menunggu membatasi akses fitur dan menampilkan status kepada pemohon. Akun nonaktif tetap tersimpan, tetapi RLS membatasi akses datanya.
+14. Mitra Toko dapat menambahkan produk nyata di **AgriMarket → Tambah produk**. Pelapor dapat memesan produk dengan stok setelah salah satu laporannya berstatus **Selesai Ditinjau**.
+15. Bangun dan rilis versi aplikasi terbaru, lalu uji dengan akun Pelapor, Admin, Penyuluh, dan Mitra Toko. Perubahan data memerlukan koneksi internet.
 
 Schema ini ditujukan untuk database SIHAMA yang struktur dasarnya sudah dibuat sebelumnya atau database SIHAMA kosong. Jangan jalankan pada database aplikasi lain. Pemeriksaan langsung terhadap proyek Supabase tetap diperlukan; SQL Editor tidak tersedia dari sesi ini.
 
+Nama tabel dan kolom pada skema aplikasi menggunakan Bahasa Indonesia, misalnya `profil_petani.pengguna_id`, `laporan.pemilik_id`, dan `produk.dibuat_oleh`. Kata kunci PostgreSQL dan skema bawaan Supabase seperti `auth.users` tetap memakai nama aslinya.
+
+Nama fungsi RPC dan helper yang sudah menjadi kontrak aplikasi, seperti `place_market_order` dan `current_access_role`, tetap dipertahankan agar pemanggilan aplikasi dan kebijakan yang ada tidak berubah.
+
 ### Memeriksa RLS dan Storage
 
-- Buka **Database → Tables**, pilih tabel seperti `reports`, `products`, atau `market_orders`, lalu pastikan **RLS enabled** dan kebijakan tampil pada bagian **Policies**. RLS membatasi baris yang dapat dibaca/diubah berdasarkan UID dan peran akun.
+- Buka **Database → Tables**, pilih tabel seperti `laporan`, `produk`, atau `pesanan`, lalu pastikan **RLS enabled** dan kebijakan tampil pada bagian **Policies**. RLS membatasi baris yang dapat dibaca/diubah berdasarkan UID dan peran akun.
 - Buka **Storage → Buckets → sihama-media**. Bucket dibuat privat; kebijakan Storage pada `storage.objects` mengatur siapa yang dapat mengunggah, membaca, mengganti, dan menghapus file. Batasnya 5 MB per file dan MIME JPEG/PNG.
 - Jangan menguji akses memakai SQL Editor atau `service_role` sebagai bukti RLS: jalankan aplikasi dengan sesi login akun berbeda. Uji minimal dua pelapor dan dua toko, lalu pastikan akun lain tidak bisa membaca laporan, pesanan, bukti transfer, atau mengubah produk yang bukan miliknya.
 - Jangan membuat bucket publik atau menambahkan kebijakan `allow all`. Aplikasi memakai unduhan Storage terautentikasi; kunci `service_role` dan password database tidak boleh dimasukkan ke aplikasi.
@@ -68,6 +80,35 @@ supabase functions deploy delete-account
 
 Function `supabase/functions/delete-account/index.ts` memverifikasi JWT pengguna, menghapus file miliknya melalui Storage API, menghapus produknya, lalu menghapus akun Auth agar relasi data terkait mengikuti aturan foreign key. Hapus RPC lama hanya setelah Edge Function berhasil dideploy; `schema.sql` melakukan penghapusan tersebut. Jika proses terhenti, function mengembalikan error dan akun tidak dihapus sebelum upaya pembersihan file/produk selesai.
 
+### Penghapusan otomatis laporan
+
+Laporan hanya dihapus jika berstatus `Diajukan`, `penyuluh_id` masih kosong, dan sudah berumur lebih dari 7 hari sejak dibuat. Laporan yang sudah ditugaskan kepada penyuluh tidak memenuhi kriteria. Untuk laporan lama yang belum memiliki kolom `dibuat_pada`, hitungan 7 hari dimulai saat `schema.sql` atau migrasi ini pertama kali menambahkan kolom tersebut agar laporan lama tidak langsung terhapus. Pemeriksaan berjalan setiap jam; setelah melewati 7 hari, penghapusan terjadi pada jadwal pemeriksaan berikutnya. Pemilik menerima notifikasi di tab **Notifikasi**.
+
+1. Pastikan migrasi `20261204_admin_verification.sql` sudah diterapkan karena function mengirim notifikasi akun.
+2. Buat satu token acak kuat (minimal 32 byte), lalu simpan token yang sama di **Edge Functions → Secrets** dengan nama `CLEANUP_CRON_SECRET` dan di **Database → Vault**. Jangan masukkan nilainya ke source code atau chat.
+3. Di **Database → Vault**, buat tiga secret:
+   - `sihama_project_url`: URL proyek Supabase, misalnya `https://<project-ref>.supabase.co`.
+   - `sihama_cleanup_publishable_key`: publishable key SIHAMA dari pengaturan API proyek.
+   - `sihama_cleanup_cron_secret`: token acak yang sama dengan `CLEANUP_CRON_SECRET`.
+4. Deploy function:
+
+   ```powershell
+   supabase functions deploy cleanup-unclaimed-reports
+   ```
+
+   Konfigurasi menonaktifkan verifikasi JWT hanya untuk function ini. Aksesnya tetap dilindungi header rahasia khusus yang diverifikasi function; jangan gunakan header tersebut untuk function lain.
+5. Jalankan `migrations/20261206_expire_unclaimed_reports.sql` sekali melalui SQL Editor. Migrasi membuat fungsi klaim terbatas, menghapus foto melalui Storage API sebelum baris laporan, mencatat notifikasi pemilik, dan menjadwalkan pemanggilan Edge Function setiap jam dengan `pg_cron`/`pg_net`. `service_role` hanya tersimpan di lingkungan Edge Function, tidak dikirim lewat antrean `pg_net`.
+6. Pastikan jadwal aktif:
+
+   ```sql
+   select jobname, schedule, active
+   from cron.job
+   where jobname = 'sihama-cleanup-unclaimed-reports';
+   ```
+
+   Periksa **Logs → Edge Functions** dan log `pg_net` bila pemanggilan gagal. Jika penghapusan foto gagal, baris laporan dipertahankan dan klaim dilepas agar dapat dicoba lagi.
+7. Uji hanya di staging: buat laporan uji tanpa penyuluh, ubah `dibuat_pada` menjadi lebih dari 7 hari lalu melalui SQL Editor, tunggu jadwal atau panggil function dari lingkungan tepercaya dengan secret, lalu pastikan baris dan foto terhapus serta notifikasi muncul. Jangan memundurkan waktu laporan produksi untuk pengujian.
+
 ### Uji di staging
 
 Gunakan alamat email yang bisa Anda akses dan data uji, bukan akun produksi:
@@ -76,7 +117,7 @@ Gunakan alamat email yang bisa Anda akses dan data uji, bukan akun produksi:
 2. Uji kata sandi salah, kata sandi benar, keluar, lalu masuk kembali.
 3. Pilih **Lupa kata sandi?**. Buka link pemulihan dari email, buat kata sandi baru, pastikan kata sandi baru berhasil masuk dan kata sandi lama ditolak.
 4. Buat data uji beserta foto laporan, bukti transfer, dan foto produk. Jalankan penghapusan akun melalui dua konfirmasi, kata sandi, dan jeda lima detik.
-5. Pastikan akun sudah tidak ada di **Authentication → Users**, profil/laporan/notifikasi milik akun sudah terhapus, produk toko tersebut sudah terhapus, serta file di bucket sudah hilang. Pesanan pelanggan ikut terhapus; pesanan yang terkait ke toko yang dihapus dapat tetap tersimpan untuk pelanggan dengan `seller_id` kosong.
+5. Pastikan akun sudah tidak ada di **Authentication → Users**, profil/laporan/notifikasi milik akun sudah terhapus, produk toko tersebut sudah terhapus, serta file di bucket sudah hilang. Pesanan pelanggan ikut terhapus; pesanan yang terkait ke toko yang dihapus dapat tetap tersimpan untuk pelanggan dengan `penjual_id` kosong.
 6. Ulangi dengan akun Pelapor, Penyuluh, dan Mitra Toko. Jangan uji penghapusan langsung pada database produksi.
 
 ## Verifikasi akses (wajib di staging)
@@ -98,18 +139,18 @@ Jalankan pengujian dengan dua akun untuk setiap peran; jangan memakai akun servi
 | Mengubah status pesanan | Tidak | Tidak | Tidak | Pesanan toko sendiri | Tidak |
 | Membaca notifikasi pesanan | Pesanan sendiri | Tidak | Tidak | Pesanan toko sendiri | Tidak |
 
-Selain tabel ini, coba ubah `owner_id`, `created_by`, `seller_id`, dan `access_role`
+Selain tabel ini, coba ubah `pemilik_id`, `dibuat_oleh`, `penjual_id`, dan `peran_akses`
 di request langsung (bukan hanya melalui UI). Pastikan request lintas akun
 ditolak. Uji unggah, unduh, ganti, dan hapus foto di bucket `sihama-media`
 dengan akun pemilik dan non-pemilik, termasuk memastikan file lebih dari 5 MB
 atau MIME selain JPEG/PNG ditolak. Nama toko publik dibaca dari
-`public_shop_profiles`; tabel `shop_profiles` hanya boleh dibaca oleh pemilik.
+`profil_toko_publik`; tabel `profil_toko` hanya boleh dibaca oleh pemilik.
 
 Pembaruan schema hanya dapat menautkan pesanan lama ke toko jika semua item pesanan
 memiliki produk dengan pemilik yang sama. Pesanan lama tanpa pemilik yang dapat
 ditentukan tetap dapat dilihat pelanggan, tetapi tidak akan muncul pada akun
-toko sampai admin menetapkan `seller_id` setelah memverifikasi pemiliknya.
+toko sampai admin menetapkan `penjual_id` setelah memverifikasi pemiliknya.
 
 `main.dart` menginisialisasi Supabase dengan URL dan publishable key. Publishable key memang berada di aplikasi klien; kebijakan RLS pada `schema.sql` membatasi akses. Jangan pernah memasukkan `service_role` key atau password database ke aplikasi.
 
-Data lokal yang sudah tersimpan di SQLite tidak otomatis berpindah ke Supabase. Seed hanya berisi referensi diagnosis dan produk awal; laporan dan pesanan demo tidak disalin. Pesanan lama tanpa laporan terkait tetap memiliki `report_id` kosong; pesanan baru melalui aplikasi harus memilih laporan berstatus **Selesai Ditinjau**.
+Data lokal yang sudah tersimpan di SQLite tidak otomatis berpindah ke Supabase. Seed hanya berisi referensi diagnosis dan produk awal; laporan dan pesanan demo tidak disalin. Pesanan lama tanpa laporan terkait tetap memiliki `laporan_id` kosong; pesanan baru melalui aplikasi harus memilih laporan berstatus **Selesai Ditinjau**.

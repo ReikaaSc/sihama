@@ -119,6 +119,8 @@ class _ReportFormDialogState extends State<_ReportFormDialog> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'Checklist gejala yang terlihat',
+                    // labelLarge diwariskan dari Theme/ColorScheme; warnanya
+                    // tidak ditetapkan lokal oleh blok checklist ini.
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                 ),

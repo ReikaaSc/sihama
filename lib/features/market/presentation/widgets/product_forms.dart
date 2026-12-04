@@ -109,6 +109,7 @@ class _ProductFormScreenState extends State<_ProductFormScreen> {
   @override
   /// Menyusun field produk, pratinjau foto, dan aksi penyimpanan.
   Widget build(BuildContext context) => Scaffold(
+    // Warna Scaffold/AppBar berikut hanya untuk formulir produk ini.
     backgroundColor: _surface,
     appBar: AppBar(
       backgroundColor: Colors.white,
@@ -140,6 +141,7 @@ class _ProductFormScreenState extends State<_ProductFormScreen> {
             children: _categories
                 .map(
                   (category) => ChoiceChip(
+                    // Warna chip ini khusus kategori pada formulir produk.
                     label: Text(
                       category,
                       style: TextStyle(
@@ -226,6 +228,7 @@ class _ProductFormScreenState extends State<_ProductFormScreen> {
               height: 126,
               width: double.infinity,
               decoration: BoxDecoration(
+                // Latar dan garis area unggah hanya untuk pratinjau produk ini.
                 color: const Color(0xFFF0F8F1),
                 borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: const Color(0xFF71C883), width: 1.2),

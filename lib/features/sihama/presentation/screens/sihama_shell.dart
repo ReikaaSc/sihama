@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'package:sihama/features/auth/domain/entities/sihama_role.dart';
+import 'package:sihama/features/admin/domain/admin_models.dart';
+import 'package:sihama/features/admin/presentation/admin_panel.dart';
 import 'package:sihama/features/reports/data/datasources/report_image.dart';
 import 'package:sihama/features/sihama/data/datasources/sihama_database.dart';
 import 'package:sihama/shared/domain/repositories/sihama_repository.dart';
@@ -26,12 +28,21 @@ part '../../../market/presentation/widgets/product_forms.dart';
 part '../../../profile/presentation/widgets/profile_form_dialog.dart';
 part '../../../../shared/widgets/sihama_helpers.dart';
 
-// Konfigurasi warna dan teks bersama; blok nilai ini bukan konsep OOP.
+// Palet ini dipakai SihamaShell dan berkas part-nya, bukan seluruh aplikasi.
+// Ubah nilai di sini untuk mengganti warna yang memakai token terkait.
+// Palet ini terpisah dari AppTheme.light dan warna yang ditulis langsung di widget.
+// Konfigurasi nilai top-level ini bukan konsep OOP.
+// Hijau gelap untuk latar/aksen yang perlu kontras kuat.
 const _forest = Color(0xFF173F2D);
+// Warna aksen utama SIHAMA, seperti ikon dan tombol.
 const _green = Color(0xFF285E4D);
+// Warna teks utama.
 const _ink = Color(0xFF183B2E);
+// Warna teks sekunder atau informasi yang kurang menonjol.
 const _muted = Color(0xFF5E6F68);
+// Warna latar permukaan halaman SIHAMA.
 const _surface = Color(0xFFF3F7F4);
+// Penanda untuk nilai komoditas yang belum ditentukan; bukan warna.
 const _unspecifiedCrop = 'Tanaman';
 
 /// Widget akar yang mengatur navigasi dan alur utama SIHAMA.
@@ -46,6 +57,8 @@ class SihamaShell extends StatefulWidget {
     this.userEmail,
     this.onDeleteAccount,
     this.onLogout,
+    this.adminRepository,
+    this.onAccountAccessChanged,
   });
 
   final SihamaRepository? repository;
@@ -55,6 +68,8 @@ class SihamaShell extends StatefulWidget {
   final String? userEmail;
   final Future<void> Function(String password)? onDeleteAccount;
   final Future<void> Function()? onLogout;
+  final AdminRepository? adminRepository;
+  final Future<void> Function()? onAccountAccessChanged;
 
   /// Membuat state yang mengelola data dan interaksi shell.
   @override
@@ -63,7 +78,25 @@ class SihamaShell extends StatefulWidget {
 
 /// State shell: memuat data, menyegarkan tampilan, dan menangani aksi pengguna.
 /// OOP: pewarisan dari State dan polimorfisme melalui override siklus widget.
-class _SihamaShellState extends State<SihamaShell> {
+class _SihamaShellState extends State<SihamaShell> with WidgetsBindingObserver {
+  final _realtimeSubscriptionId =
+      'sihama-shell-${DateTime.now().microsecondsSinceEpoch}';
+  static const _realtimeTables = <String>{
+    'laporan',
+    'laporan_gejala',
+    'penyakit',
+    'penyakit_gejala',
+    'penyakit_produk',
+    'gejala',
+    'produk',
+    'pesanan',
+    'rincian_pesanan',
+    'profil_petani',
+    'profil_penyuluh',
+    'profil_toko',
+    'notifikasi',
+  };
+
   int _selectedIndex = 0;
   bool _showReportForm = false;
   bool _showConversations = false;
@@ -81,8 +114,16 @@ class _SihamaShellState extends State<SihamaShell> {
   bool _loading = true;
   Object? _loadError;
   Timer? _refreshTimer;
+  Timer? _realtimeRefreshTimer;
   Future<void>? _activeDataLoad;
   bool _hasBackgroundRefreshError = false;
+  bool _realtimeConnected = false;
+  bool _isAppInForeground = true;
+  bool _hasShownRealtimeFallback = false;
+  SihamaRealtimeRepository? get _realtimeRepository =>
+      _repository is SihamaRealtimeRepository
+      ? _repository as SihamaRealtimeRepository
+      : null;
 
   /// Menentukan apakah sudah ada laporan yang selesai ditinjau.
   bool get _hasReviewedReport =>
@@ -105,11 +146,79 @@ class _SihamaShellState extends State<SihamaShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadData();
-    _refreshTimer = Timer.periodic(
+    _startRealtimeWatch();
+    _startRefreshTimer();
+  }
+
+  void _startRealtimeWatch() {
+    final realtimeRepository = _realtimeRepository;
+    if (realtimeRepository == null || widget.role == SihamaRole.admin) return;
+    realtimeRepository.subscribeToChanges(
+      subscriptionId: _realtimeSubscriptionId,
+      tables: _realtimeTables,
+      onChange: (_) => _scheduleRealtimeRefresh(),
+      onConnectionChanged: _handleRealtimeStatus,
+    );
+  }
+
+  void _handleRealtimeStatus(bool connected, Object? error) {
+    if (!mounted) return;
+    _realtimeConnected = connected;
+    if (connected) {
+      _hasShownRealtimeFallback = false;
+      _stopRefreshTimer();
+      unawaited(_loadData(showLoading: false));
+      return;
+    }
+
+    _startRefreshTimer();
+    if (error != null && !_hasShownRealtimeFallback) {
+      _hasShownRealtimeFallback = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Realtime tidak tersedia; penyegaran 5 detik digunakan. $error',
+          ),
+        ),
+      );
+    }
+  }
+
+  void _scheduleRealtimeRefresh() {
+    if (!_isAppInForeground || !mounted) return;
+    _realtimeRefreshTimer?.cancel();
+    _realtimeRefreshTimer = Timer(
+      const Duration(milliseconds: 300),
+      () => unawaited(_loadData(showLoading: false)),
+    );
+  }
+
+  void _startRefreshTimer() {
+    if (_realtimeConnected || !_isAppInForeground) return;
+    _refreshTimer ??= Timer.periodic(
       const Duration(seconds: 5),
       (_) => unawaited(_loadData(showLoading: false)),
     );
+  }
+
+  void _stopRefreshTimer() {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _isAppInForeground = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.resumed) {
+      _startRefreshTimer();
+      unawaited(_loadData(showLoading: false));
+    } else {
+      _stopRefreshTimer();
+      _realtimeRefreshTimer?.cancel();
+      _realtimeRefreshTimer = null;
+    }
   }
 
   /// Menghindari pemuatan paralel dan dapat menjadwalkan pemuatan ulang sesudahnya.
@@ -139,14 +248,30 @@ class _SihamaShellState extends State<SihamaShell> {
 
   /// Mengambil semua data, memperbarui state hanya saat konten berubah, dan melaporkan error.
   Future<void> _performLoadData({required bool showLoading}) async {
+    if (widget.role == SihamaRole.admin) {
+      if (mounted && _loading) setState(() => _loading = false);
+      return;
+    }
     if (showLoading && mounted) setState(() => _loading = true);
     try {
       await _repository.initialize();
-      final reports = await _repository.getReports();
-      final products = await _repository.getProducts();
-      final orders = await _repository.getOrders();
-      final profile = await _repository.getProfile();
-      final notifications = await _repository.getNotifications();
+      final reportsFuture = _repository.getReports();
+      final productsFuture = _repository.getProducts();
+      final ordersFuture = _repository.getOrders();
+      final profileFuture = _repository.getProfile();
+      final notificationsFuture = _repository.getNotifications();
+      await Future.wait<Object?>([
+        reportsFuture,
+        productsFuture,
+        ordersFuture,
+        profileFuture,
+        notificationsFuture,
+      ]);
+      final reports = await reportsFuture;
+      final products = await productsFuture;
+      final orders = await ordersFuture;
+      final profile = await profileFuture;
+      final notifications = await notificationsFuture;
       if (!mounted) return;
       // Perbandingan isi mencegah setState berkala saat hasil refresh tidak berubah.
       final dataChanged =
@@ -239,7 +364,15 @@ class _SihamaShellState extends State<SihamaShell> {
   /// Menghentikan timer agar tidak terus menyegarkan setelah widget dilepas.
   @override
   void dispose() {
-    _refreshTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _stopRefreshTimer();
+    _realtimeRefreshTimer?.cancel();
+    final realtimeRepository = _realtimeRepository;
+    if (realtimeRepository != null && widget.role != SihamaRole.admin) {
+      unawaited(
+        realtimeRepository.unsubscribeFromChanges(_realtimeSubscriptionId),
+      );
+    }
     super.dispose();
   }
 
@@ -314,6 +447,22 @@ class _SihamaShellState extends State<SihamaShell> {
   /// Merender kondisi pemuatan/error dan halaman yang sesuai dengan peran aktif.
   @override
   Widget build(BuildContext context) {
+    if (widget.role == SihamaRole.admin) {
+      final adminRepository = widget.adminRepository;
+      if (adminRepository == null) {
+        return const Scaffold(
+          body: Center(child: Text('Panel admin memerlukan koneksi Supabase.')),
+        );
+      }
+      return AdminPanel(
+        repository: adminRepository,
+        userName: widget.userName ?? 'Admin SIHAMA',
+        userEmail: widget.userEmail,
+        onLogout: widget.onLogout,
+        realtimeRepository: _realtimeRepository,
+      );
+    }
+
     // Tampilkan kondisi awal sebelum membangun navigasi berbasis data.
     if (_loading || _loadError != null) {
       return Scaffold(
@@ -463,7 +612,10 @@ class _SihamaShellState extends State<SihamaShell> {
           onDelete: _deleteReport,
         ),
       if (widget.role == SihamaRole.penyuluh)
-        _DiseaseDatabaseTab(repository: _repository),
+        _DiseaseDatabaseTab(
+          repository: _repository,
+          isActive: _selectedIndex == 1,
+        ),
       if (widget.role == SihamaRole.mitraToko)
         _ShopOrdersTab(
           orders: _orders,
@@ -505,6 +657,9 @@ class _SihamaShellState extends State<SihamaShell> {
         onEdit: _editProfile,
         onDelete: _deleteProfile,
         onLogout: widget.onLogout,
+        canRequestVerification:
+            widget.role == SihamaRole.pelapor && widget.adminRepository != null,
+        onRequestVerification: _requestVerification,
         reportCount: _reports.length,
         orderCount: _orders.length,
       ),
@@ -526,6 +681,7 @@ class _SihamaShellState extends State<SihamaShell> {
       SihamaRole.pelapor => _BottomNavigation.reporterItems,
       SihamaRole.penyuluh => _BottomNavigation.adviserItems,
       SihamaRole.mitraToko => _BottomNavigation.shopItems,
+      SihamaRole.admin => _BottomNavigation.reporterItems,
     };
 
     return Scaffold(
@@ -889,6 +1045,11 @@ class _SihamaShellState extends State<SihamaShell> {
           }
         }
       }
+      if (notification.accountNotification) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(notification.message)));
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Data terkait notifikasi tidak ditemukan.'),
@@ -1121,6 +1282,23 @@ class _SihamaShellState extends State<SihamaShell> {
           _ProfileFormDialog(profile: profileForEdit, role: widget.role),
     );
     if (profile != null) await _saveProfile(profile);
+  }
+
+  /// Membuka pengajuan verifikasi dan mengarahkan akun ke status menunggu.
+  Future<void> _requestVerification() async {
+    final adminRepository = widget.adminRepository;
+    if (adminRepository == null) return;
+    final submitted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => VerificationRequestScreen(
+          repository: adminRepository,
+          profile: _profile,
+        ),
+      ),
+    );
+    if (submitted == true) {
+      await widget.onAccountAccessChanged?.call();
+    }
   }
 
   /// Meminta konfirmasi dan verifikasi sebelum menghapus profil atau akun.

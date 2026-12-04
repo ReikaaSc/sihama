@@ -238,7 +238,29 @@ void main() {
 
     // Aserti: memvalidasi hasil yang diharapkan.
     expect(repository.diagnosisReferences.single.name, 'Embun tepung');
-    expect(find.text('Embun tepung'), findsOneWidget);
+  });
+
+  testWidgets('diagnosis tab loads and refreshes only while visible', (
+    WidgetTester tester,
+  ) async {
+    final repository = _MemoryRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SihamaShell(repository: repository, role: SihamaRole.penyuluh),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.diagnosisReferenceReadCount, 0);
+
+    await tester.tap(find.text('Basis Data'));
+    await tester.pumpAndSettle();
+    expect(repository.diagnosisReferenceReadCount, 1);
+
+    await tester.tap(find.text('Notifikasi'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(repository.diagnosisReferenceReadCount, 1);
   });
 
   // Pengujian widget/fungsional: diagnosis dropdown searches symptoms and shows matching onset.
@@ -693,7 +715,9 @@ void main() {
   testWidgets('all roles show account identity and data-backed notifications', (
     WidgetTester tester,
   ) async {
-    for (final role in SihamaRole.values) {
+    for (final role in SihamaRole.values.where(
+      (role) => role != SihamaRole.admin,
+    )) {
       // Persiapan: menyiapkan data, repository, atau keadaan widget.
       final repository = _MemoryRepository()
         ..profile = null
@@ -706,6 +730,18 @@ void main() {
             date: DateTime(2025, 6, 20, 10),
             status: 'Dipesan',
             items: const [],
+          ),
+        );
+      }
+      if (role == SihamaRole.pelapor) {
+        repository.notifications.add(
+          SihamaNotification(
+            id: -1,
+            title: 'Informasi akun',
+            message: 'Laporan uji dihapus otomatis.',
+            date: DateTime(2025, 6, 21),
+            isRead: false,
+            accountNotification: true,
           ),
         );
       }
@@ -736,6 +772,9 @@ void main() {
       expect(find.text('2'), findsNothing);
       if (role == SihamaRole.mitraToko) {
         expect(find.text('Pesanan P-AKTUAL perlu diproses'), findsOneWidget);
+      }
+      if (role == SihamaRole.pelapor) {
+        expect(find.text('Laporan uji dihapus otomatis.'), findsOneWidget);
       }
 
       await tester.tap(find.text('Profil').last);
@@ -882,7 +921,9 @@ void main() {
   testWidgets('all account roles can open account deletion', (
     WidgetTester tester,
   ) async {
-    for (final role in SihamaRole.values) {
+    for (final role in SihamaRole.values.where(
+      (role) => role != SihamaRole.admin,
+    )) {
       // Persiapan: menyiapkan data, repository, atau keadaan widget.
       await tester.pumpWidget(
         MaterialApp(
@@ -1029,6 +1070,27 @@ void main() {
     // Aserti: memvalidasi hasil yang diharapkan.
     expect(find.text('Kocide 54 WDG'), findsNothing);
     expect(find.text('Nordox 56 WP'), findsOneWidget);
+  });
+
+  testWidgets('empty shop explains how to add orderable products', (
+    WidgetTester tester,
+  ) async {
+    final repository = _MemoryRepository()..products.clear();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SihamaShell(repository: repository, role: SihamaRole.mitraToko),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Produk'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Toko belum memiliki produk'), findsOneWidget);
+    expect(
+      find.text('Tambahkan produk beserta stok agar pelapor dapat memesannya.'),
+      findsOneWidget,
+    );
+    expect(find.text('Tambah produk'), findsOneWidget);
   });
 
   // Pengujian widget/fungsional: checkout cart cannot mix products from different shops.
@@ -1555,6 +1617,10 @@ class _MemoryAuthRepository implements AuthRepository {
   @override
   Future<SihamaRole?> currentRole() async => SihamaRole.pelapor;
 
+  @override
+  Future<AuthAccountAccess?> currentAccountAccess() async =>
+      const AuthAccountAccess(role: SihamaRole.pelapor, accountStatus: 'aktif');
+
   // Menangani keluar tanpa efek eksternal pada fake autentikasi.
   @override
   Future<void> signOut() async {}
@@ -1569,6 +1635,7 @@ class _MemoryRepository implements SihamaRepository {
   // State in-memory dan pengukur pemanggilan untuk mensimulasikan repositori SIHAMA.
   int reportReadCount = 0;
   int reportCreateCallCount = 0;
+  int diagnosisReferenceReadCount = 0;
   Duration reportCreateDelay = Duration.zero;
   final notifications = <SihamaNotification>[];
 
@@ -1695,8 +1762,10 @@ class _MemoryRepository implements SihamaRepository {
 
   // Mengambil referensi diagnosis in-memory untuk pengujian.
   @override
-  Future<List<DiagnosisReference>> getDiagnosisReferences() async =>
-      List.of(diagnosisReferences);
+  Future<List<DiagnosisReference>> getDiagnosisReferences() async {
+    diagnosisReferenceReadCount++;
+    return List.of(diagnosisReferences);
+  }
 
   // Membentuk gejala uji dari referensi diagnosis yang tersimpan.
   @override

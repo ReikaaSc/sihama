@@ -118,19 +118,47 @@ class SupabaseAuthService implements AuthRepository {
   /// Memuat profil peran dari basis data berdasarkan pengguna sesi aktif.
   @override
   Future<SihamaRole?> currentRole() async {
+    final access = await currentAccountAccess();
+    return access?.role;
+  }
+
+  /// Memuat status akun serta status pengajuan verifikasi terakhir.
+  @override
+  Future<AuthAccountAccess?> currentAccountAccess() async {
     final user = _client.auth.currentUser;
     if (user == null) return null;
     final profile = await _client
-        .from('farmer_profiles')
-        .select('access_role')
-        .eq('user_id', user.id)
+        .from('profil_petani')
+        .select('peran_akses, status_akun')
+        .eq('pengguna_id', user.id)
         .maybeSingle();
     if (profile == null) {
       throw StateError(
         'Profil akun belum tersedia. Jalankan SQL setup SIHAMA di Supabase.',
       );
     }
-    return SihamaRole.fromAccessRole(profile['access_role'] as String);
+    final verification = await _client
+        .from('permintaan_verifikasi')
+        .select('status, peran_tujuan, alasan_penolakan')
+        .eq('pengguna_id', user.id)
+        .order('diajukan_pada', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    final notification = await _client
+        .from('notifikasi_akun')
+        .select('pesan')
+        .eq('pengguna_id', user.id)
+        .order('dibuat_pada', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    return AuthAccountAccess(
+      role: SihamaRole.fromAccessRole(profile['peran_akses'] as String),
+      accountStatus: profile['status_akun'] as String,
+      latestVerificationStatus: verification?['status'] as String?,
+      requestedRole: verification?['peran_tujuan'] as String?,
+      rejectionReason: verification?['alasan_penolakan'] as String?,
+      notificationMessage: notification?['pesan'] as String?,
+    );
   }
 
   /// Mendelegasikan proses keluar ke Supabase.

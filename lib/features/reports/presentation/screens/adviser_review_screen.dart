@@ -205,6 +205,8 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
   /// Merender detail laporan dan kendali peninjauan penyuluh.
   @override
   Widget build(BuildContext context) => Scaffold(
+    // Warna scaffolding berikut eksplisit untuk layar tinjauan
+    // dan tidak mengubah palet tema global.
     backgroundColor: _surface,
     appBar: AppBar(
       backgroundColor: Colors.white,
@@ -242,6 +244,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(15),
               gradient: const LinearGradient(
+                // Gradien hijau ini khusus placeholder foto laporan.
                 colors: [Color(0xFFD7F0D3), Color(0xFFB8DF9B)],
               ),
             ),
@@ -309,6 +312,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               decoration: BoxDecoration(
+                // Warna kartu pemilih diagnosis hanya menandai status widget ini.
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
@@ -401,6 +405,7 @@ class _AdviserReportScreenState extends State<_AdviserReportScreen> {
             .take(5)
             .map(
               (product) => CheckboxListTile(
+                // Warna aktif berikut hanya memengaruhi kotak centang produk.
                 value:
                     product.id != null &&
                     _selectedProductIds.contains(product.id),

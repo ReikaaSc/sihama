@@ -62,6 +62,8 @@ class _MarketCheckoutScreenState extends State<_MarketCheckoutScreen> {
   /// Menampilkan pilihan laporan, data pengiriman, bukti transfer, dan total.
   Widget build(BuildContext context) {
     return Scaffold(
+      // Warna halaman checkout, AppBar, dan teks menggunakan eksplisit
+      // per-widget plus palet lokal _surface/_ink/_muted dari shell.
       backgroundColor: _surface,
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -284,6 +286,7 @@ class _MarketCheckoutScreenState extends State<_MarketCheckoutScreen> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
           decoration: const BoxDecoration(
+            // Warna bar pembayaran hanya untuk bagian bawah layar checkout.
             color: Colors.white,
             border: Border(top: BorderSide(color: Color(0xFFE1E8E2))),
           ),
@@ -569,6 +572,7 @@ class _OrderDetailScreenState extends State<_OrderDetailScreen> {
     final steps = ['Dipesan', 'Diproses', 'Dikirim', 'Selesai'];
     final active = steps.indexOf(order.status).clamp(0, steps.length - 1);
     return Scaffold(
+      // Warna progres dan detail pesanan ini bersifat eksplisit per-widget.
       backgroundColor: _surface,
       appBar: AppBar(
         backgroundColor: Colors.white,

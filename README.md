@@ -19,6 +19,11 @@ configuration with `--dart-define=SUPABASE_URL=...` and
 `--dart-define=SUPABASE_PUBLISHABLE_KEY=...`. Never put a Supabase `service_role`
 key in the mobile app.
 
+The physical database ERD is available in [docs/erd-fisik.md](docs/erd-fisik.md).
+The application structure chart is available in [docs/structure-chart.md](docs/structure-chart.md).
+The end-to-end backend flow from the APK to Supabase is documented in [docs/alur-backend-apk-ke-supabase.md](docs/alur-backend-apk-ke-supabase.md).
+Feature-specific Supabase flows are documented in [docs/alur-feature-supabase.md](docs/alur-feature-supabase.md).
+
 Self-registration is for Pelapor. Penyuluh and Mitra Toko accounts and their
 roles must be managed by an administrator. Configure email confirmation,
 redirect URLs, and email delivery in Supabase before enabling public sign-up.

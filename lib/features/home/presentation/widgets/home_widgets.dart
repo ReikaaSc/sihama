@@ -1,5 +1,6 @@
 part of 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
 
+// _ink, _green, dan _muted berasal dari palet sihama_shell.dart, bukan tema file lokal.
 /// Menampilkan navigasi bawah sesuai item dan indeks yang diterima.
 /// OOP: pewarisan dari [StatelessWidget], enkapsulasi melalui field final,
 /// dan polimorfisme lewat implementasi ulang [build]. Daftar item statis hanya
@@ -42,6 +43,7 @@ class _BottomNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
+        // Latar dan bayangan berikut khusus untuk bilah navigasi bawah.
         color: Colors.white,
         boxShadow: [
           BoxShadow(
@@ -71,6 +73,7 @@ class _BottomNavigation extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 7),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(14),
+                        // Warna item ini hanya mengubah latar item navigasi yang dipilih.
                         color: selected
                             ? const Color(0xFFE7F2ED)
                             : Colors.transparent,
@@ -150,6 +153,7 @@ class _HomeTab extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 48),
               decoration: const BoxDecoration(
+                // Warna hijau ini hanya mengubah banner sambutan halaman beranda.
                 color: Color(0xFF25833E),
                 borderRadius: BorderRadius.vertical(
                   bottom: Radius.circular(24),
@@ -204,6 +208,7 @@ class _HomeTab extends StatelessWidget {
                 child: ElevatedButton.icon(
                   onPressed: onCreateReport,
                   style: ElevatedButton.styleFrom(
+                    // Warna tombol ini khusus aksi membuat laporan di atas banner.
                     backgroundColor: Colors.white,
                     foregroundColor: const Color(0xFF23833D),
                     elevation: 3,
@@ -259,6 +264,7 @@ class _HomeTab extends StatelessWidget {
               if (reviewedReport != null) ...[
                 const SizedBox(height: 10),
                 Material(
+                  // Warna ini khusus kartu pemberitahuan bahwa laporan sudah ditinjau.
                   color: const Color(0xFFE0F4E4),
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
@@ -321,6 +327,7 @@ class _HomeReportCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
+      // Latar putih ini khusus kartu ringkasan laporan beranda.
       color: Colors.white,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
@@ -410,6 +417,7 @@ class _WorkflowCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
+        // Warna berikut khusus latar kartu alur kerja beranda.
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
       ),
@@ -435,6 +443,7 @@ class _WorkflowCard extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 12,
+                    // Lingkaran nomor ini memakai latar dan warna teks hijau lokal kartu.
                     backgroundColor: const Color(0xFFE7F2ED),
                     child: Text(
                       '${index + 1}',

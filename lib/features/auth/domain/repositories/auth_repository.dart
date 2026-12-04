@@ -27,6 +27,9 @@ abstract interface class AuthRepository {
   /// Memuat peran akun aktif; `null` bila tidak ada sesi.
   Future<SihamaRole?> currentRole();
 
+  /// Memuat peran dan status akun untuk menentukan akses aplikasi.
+  Future<AuthAccountAccess?> currentAccountAccess();
+
   /// Mengakhiri sesi aktif.
   Future<void> signOut();
 

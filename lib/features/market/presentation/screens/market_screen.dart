@@ -226,10 +226,20 @@ class _MarketTabState extends State<_MarketTab> {
                 const SizedBox(height: 6),
               ],
               if (visibleProducts.isEmpty)
-                const _EmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: 'Produk tidak ditemukan',
-                  message: 'Coba kata kunci atau kategori yang berbeda.',
+                _EmptyState(
+                  icon: catalogProducts.isEmpty
+                      ? Icons.storefront_outlined
+                      : Icons.search_off_rounded,
+                  title: catalogProducts.isEmpty
+                      ? widget.canManage
+                            ? 'Toko belum memiliki produk'
+                            : 'Belum ada produk dari mitra'
+                      : 'Produk tidak ditemukan',
+                  message: catalogProducts.isEmpty
+                      ? widget.canManage
+                            ? 'Tambahkan produk beserta stok agar pelapor dapat memesannya.'
+                            : 'Produk yang ditambahkan mitra toko akan muncul di sini dan dapat dipesan.'
+                      : 'Coba kata kunci atau kategori yang berbeda.',
                 )
               else if (otherProducts.isNotEmpty) ...[
                 _MarketSectionHeading(
@@ -276,6 +286,7 @@ class _MarketTabState extends State<_MarketTab> {
           Container(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             decoration: const BoxDecoration(
+              // Warna bar total keranjang hanya untuk bagian bawah layar pasar.
               color: Color(0xFFF5F8F5),
               border: Border(top: BorderSide(color: Color(0xFFE1E8E2))),
             ),

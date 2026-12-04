@@ -5,6 +5,7 @@ import 'package:internet_connection_checker_plus/internet_connection_checker_plu
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:sihama/features/auth/data/repositories/supabase_auth_service.dart';
+import 'package:sihama/features/auth/domain/entities/auth_submission_result.dart';
 import 'package:sihama/features/auth/domain/entities/sihama_role.dart';
 import 'package:sihama/features/auth/presentation/screens/auth_screen.dart';
 import 'package:sihama/features/auth/presentation/screens/password_recovery_screen.dart';
@@ -13,6 +14,7 @@ import 'package:sihama/core/constants/app_assets.dart';
 import 'package:sihama/features/reports/data/datasources/report_image.dart';
 import 'package:sihama/features/sihama/data/repositories/supabase_sihama_repository.dart';
 import 'package:sihama/features/sihama/presentation/screens/sihama_shell.dart';
+import 'package:sihama/features/admin/data/supabase_admin_repository.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/config/supabase_config.dart';
@@ -35,6 +37,7 @@ class SihamaApp extends StatefulWidget {
 /// OOP: enkapsulasi state dan komposisi layanan/repository.
 class _SihamaAppState extends State<SihamaApp> {
   SihamaRole? _role;
+  AuthAccountAccess? _accountAccess;
   final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
   InternetConnection? _internetConnection;
   StreamSubscription<InternetStatus>? _internetStatusSubscription;
@@ -46,6 +49,9 @@ class _SihamaAppState extends State<SihamaApp> {
       : null;
   late final SihamaRepository _repository =
       widget.repository ?? SupabaseSihamaRepository(Supabase.instance.client);
+  late final SupabaseAdminRepository? _adminRepository = _onlineMode
+      ? SupabaseAdminRepository(Supabase.instance.client)
+      : null;
   bool _checkingSession = true;
   bool _isPasswordRecovery = false;
   Object? _startupError;
@@ -77,6 +83,7 @@ class _SihamaAppState extends State<SihamaApp> {
           _scaffoldMessengerKey.currentState?.showSnackBar(
             SnackBar(
               content: Text('Status koneksi tidak dapat diperiksa: $error'),
+              // Warna ini hanya untuk SnackBar galat koneksi pada layar akar.
               backgroundColor: Colors.deepOrange,
             ),
           );
@@ -95,6 +102,7 @@ class _SihamaAppState extends State<SihamaApp> {
       scaffoldMessengerKey: _scaffoldMessengerKey,
       title: 'SIHAMA',
       debugShowCheckedModeBanner: false,
+      // Tema diwariskan ke seluruh widget turunannya; palet file ini tidak diubah.
       theme: AppTheme.light,
       home: _checkingSession
           ? const _SihamaLoadingScreen()
@@ -109,11 +117,30 @@ class _SihamaAppState extends State<SihamaApp> {
           : _role == null
           ? AuthScreen(
               authService: _authService,
-              onAuthenticated: (role) => setState(() => _role = role),
+              onAuthenticated: (role) {
+                if (_onlineMode) {
+                  unawaited(_restoreSession(showLoading: false));
+                } else {
+                  setState(() {
+                    _role = role;
+                    _accountAccess = null;
+                  });
+                }
+              },
+            )
+          : _onlineMode &&
+                _accountAccess != null &&
+                _accountAccess!.accountStatus != 'aktif'
+          ? _AccountAccessNotice(
+              access: _accountAccess!,
+              onRefresh: () => _restoreSession(showLoading: false),
+              onLogout: _logout,
             )
           : SihamaShell(
               key: ValueKey(_role),
               repository: _repository,
+              adminRepository: _adminRepository,
+              onAccountAccessChanged: () => _restoreSession(showLoading: false),
               imagePicker: widget.imagePicker,
               role: _role!,
               userName: _authService?.currentName,
@@ -149,6 +176,7 @@ class _SihamaAppState extends State<SihamaApp> {
                 ),
               ],
             ),
+            // Warna latar hanya membedakan status terhubung dan terputus pada pemberitahuan ini.
             backgroundColor: isConnected
                 ? const Color(0xFF285E4D)
                 : const Color(0xFF9B4038),
@@ -168,10 +196,11 @@ class _SihamaAppState extends State<SihamaApp> {
       });
     }
     try {
-      final role = await _authService!.currentRole();
+      final access = await _authService!.currentAccountAccess();
       if (!mounted) return;
       setState(() {
-        _role = role;
+        _accountAccess = access;
+        _role = access?.role;
         _checkingSession = false;
         _startupError = null;
       });
@@ -199,16 +228,18 @@ class _SihamaAppState extends State<SihamaApp> {
       setState(() {
         _isPasswordRecovery = false;
         _role = null;
+        _accountAccess = null;
       });
     }
   }
 
   /// Menutup alur pemulihan kata sandi dan memuat kembali peran pengguna.
   Future<void> _completePasswordRecovery() async {
-    final role = await _authService!.currentRole();
+    final access = await _authService!.currentAccountAccess();
     if (!mounted) return;
     setState(() {
-      _role = role;
+      _accountAccess = access;
+      _role = access?.role;
       _isPasswordRecovery = false;
       _startupError = null;
     });
@@ -228,7 +259,12 @@ class _SihamaAppState extends State<SihamaApp> {
   Future<void> _logout() async {
     await _authService?.signOut();
     _clearCachedMedia();
-    if (mounted) setState(() => _role = null);
+    if (mounted) {
+      setState(() {
+        _role = null;
+        _accountAccess = null;
+      });
+    }
   }
 
   /// Menghapus akun melalui layanan autentikasi lalu mereset state pengguna.
@@ -239,7 +275,12 @@ class _SihamaAppState extends State<SihamaApp> {
     }
     await authService.deleteCurrentAccount(password);
     _clearCachedMedia();
-    if (mounted) setState(() => _role = null);
+    if (mounted) {
+      setState(() {
+        _role = null;
+        _accountAccess = null;
+      });
+    }
   }
 
   /// Mengosongkan cache media khusus repository Supabase.
@@ -268,6 +309,7 @@ class _SihamaLoadingScreen extends StatelessWidget {
   /// Menampilkan identitas SIHAMA bersama indikator proses pemuatan.
   @override
   Widget build(BuildContext context) => Scaffold(
+    // Warna berikut khusus latar, judul, indikator, dan teks layar pemuatan lokal.
     backgroundColor: const Color(0xFFF3F7F4),
     body: Center(
       child: Padding(
@@ -344,4 +386,91 @@ class _StartupErrorScreen extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _AccountAccessNotice extends StatelessWidget {
+  const _AccountAccessNotice({
+    required this.access,
+    required this.onRefresh,
+    required this.onLogout,
+  });
+
+  final AuthAccountAccess access;
+  final Future<void> Function() onRefresh;
+  final Future<void> Function() onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPending = access.accountStatus == 'menunggu_verifikasi';
+    final title = isPending ? 'Verifikasi sedang ditinjau' : 'Akun nonaktif';
+    final message = isPending
+        ? access.notificationMessage ?? 'Akun Anda sedang menunggu verifikasi admin. Akses fitur SIHAMA akan tersedia setelah pengajuan ditinjau.'
+        : access.notificationMessage ??
+              'Akses akun Anda dinonaktifkan. Hubungi admin SIHAMA untuk informasi lebih lanjut.';
+    return Scaffold(
+      backgroundColor: const Color(0xFFF3F7F4),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 430),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.verified_user_outlined,
+                      size: 38,
+                      color: Color(0xFF285E4D),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Color(0xFF173F2D),
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(message),
+                    if (access.requestedRole != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Peran yang diajukan: ${access.requestedRole == 'penyuluh' ? 'Penyuluh' : 'Mitra Toko'}',
+                      ),
+                    ],
+                    if (access.rejectionReason != null &&
+                        access.latestVerificationStatus == 'ditolak') ...[
+                      const SizedBox(height: 12),
+                      Text('Catatan admin: ${access.rejectionReason}'),
+                    ],
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: onRefresh,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Periksa status lagi'),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onLogout,
+                      child: const Text('Keluar dari akun'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

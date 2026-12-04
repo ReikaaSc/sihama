@@ -5,6 +5,7 @@ import 'package:sihama/features/auth/domain/entities/auth_submission_result.dart
 import 'package:sihama/features/auth/domain/entities/sihama_role.dart';
 import 'package:sihama/features/auth/domain/repositories/auth_repository.dart';
 
+// Palet eksplisit berikut hanya dipakai oleh elemen tampilan autentikasi di file ini.
 const _forest = Color(0xFF173F2D);
 const _green = Color(0xFF285E4D);
 const _muted = Color(0xFF68786F);
@@ -67,6 +68,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final title = _isRegistering ? 'Buat akun SIHAMA' : 'Selamat datang';
     return Scaffold(
+      // Warna latar khusus halaman autentikasi ini.
       backgroundColor: const Color(0xFFF7F9F6),
       body: SafeArea(
         child: Center(
@@ -121,24 +123,28 @@ class _AuthScreenState extends State<AuthScreen> {
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
-                        children: SihamaRole.values.map((role) {
-                          final selected = _role == role;
-                          return ChoiceChip(
-                            label: Text(role.label),
-                            selected: selected,
-                            onSelected: (_) => _selectRole(role),
-                            selectedColor: const Color(0xFFDCEDE4),
-                            labelStyle: TextStyle(
-                              color: selected ? _forest : _muted,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            side: BorderSide(
-                              color: selected
-                                  ? const Color(0xFFB8D5C4)
-                                  : const Color(0xFFE2E8E3),
-                            ),
-                          );
-                        }).toList(),
+                        children: SihamaRole.values
+                            .where((role) => role != SihamaRole.admin)
+                            .map((role) {
+                              final selected = _role == role;
+                              return ChoiceChip(
+                                label: Text(role.label),
+                                selected: selected,
+                                onSelected: (_) => _selectRole(role),
+                                // Warna berikut mengubah latar, teks, dan garis chip peran saat dipilih.
+                                selectedColor: const Color(0xFFDCEDE4),
+                                labelStyle: TextStyle(
+                                  color: selected ? _forest : _muted,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                side: BorderSide(
+                                  color: selected
+                                      ? const Color(0xFFB8D5C4)
+                                      : const Color(0xFFE2E8E3),
+                                ),
+                              );
+                            })
+                            .toList(),
                       ),
                     ],
                     if (_isRegistering) ...[
@@ -191,6 +197,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       validator: (value) {
                         final email = value?.trim() ?? '';
+                        // Email perlu berbentuk nama@domain.akhiran, tanpa spasi.
                         if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
                             .hasMatch(email)) {
                           return 'Masukkan alamat email yang valid.';
@@ -226,6 +233,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     FilledButton(
                       onPressed: _isSubmitting ? null : _submit,
                       style: FilledButton.styleFrom(
+                        // Warna tombol utama dan teksnya khusus di formulir autentikasi.
                         backgroundColor: _forest,
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(52),
@@ -258,7 +266,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 8),
                     Text(
                       _onlineMode
-                          ? 'Pendaftaran mandiri hanya untuk Pelapor. Akun Penyuluh dan Mitra Toko dibuat oleh admin.'
+                          ? 'Daftar sebagai Pelapor terlebih dahulu. Pengajuan peran Penyuluh atau Mitra Toko dapat dilakukan setelah masuk.'
                           : 'Mode demo: akun dan unggahan dokumen tidak dikirim ke server.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: _muted, fontSize: 12),
@@ -326,7 +334,9 @@ class _AuthScreenState extends State<AuthScreen> {
     final email = _emailController.text.trim();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masukkan email yang valid terlebih dahulu.')),
+        const SnackBar(
+          content: Text('Masukkan email yang valid terlebih dahulu.'),
+        ),
       );
       return;
     }
@@ -371,6 +381,7 @@ class _AuthScreenState extends State<AuthScreen> {
 InputDecoration _decoration(String hint) => InputDecoration(
   hintText: hint,
   filled: true,
+  // Warna ini khusus latar, ikon, dan garis kolom input autentikasi.
   fillColor: Colors.white,
   prefixIconColor: _muted,
   contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),

@@ -40,6 +40,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
   /// Menampilkan formulir dengan validasi dan status proses simpan.
   @override
   Widget build(BuildContext context) => Scaffold(
+    // Warna berikut hanya mengubah latar dan teks pada layar pemulihan kata sandi.
     backgroundColor: const Color(0xFFF7F9F6),
     body: SafeArea(
       child: Center(

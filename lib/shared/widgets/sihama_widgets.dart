@@ -165,6 +165,7 @@ class _StatusBadge extends StatelessWidget {
   @override
   /// Memetakan status laporan atau pesanan ke tampilan visualnya.
   Widget build(BuildContext context) {
+    // Warna lokal ini hanya mengubah latar dan teks lencana status, bukan palet shell/tema.
     final (label, background, foreground) = switch (status) {
       'Diajukan' => (
         'Diajukan',
@@ -316,6 +317,7 @@ class _ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
+      // Warna lokal menandai rekomendasi pada kartu produk; warna shell/tema tetap terpisah.
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -526,6 +528,7 @@ class _ProductRecommendationBadge extends StatelessWidget {
     final color = isRecommended
         ? const Color(0xFF14612B)
         : const Color(0xFF55645A);
+    // Warna lokal ini mengubah latar dan teks badge rekomendasi produk, bukan warna shell/tema.
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -581,6 +584,7 @@ class _RoundMarketButton extends StatelessWidget {
       width: 38,
       height: 38,
       child: Container(
+        // Warna lokal mengatur tombol kuantitas: isi, ikon, batas, dan kondisi nonaktif.
         decoration: BoxDecoration(
           color: filled ? const Color(0xFF25813A) : Colors.white,
           shape: BoxShape.circle,
@@ -735,6 +739,7 @@ class _EmptyState extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 18),
       child: Column(
         children: [
+          // Warna ikon ini lokal untuk keadaan kosong; warna teks _ink/_muted berasal dari shell.
           Icon(icon, size: 42, color: const Color(0xFF8DA79A)),
           const SizedBox(height: 12),
           Text(
@@ -780,6 +785,7 @@ class _CategoryChip extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          // Latar pilihan ini lokal; warna teks _forest/_muted memakai palet shell.
           decoration: BoxDecoration(
             color: selected ? const Color(0xFFDCEDE4) : Colors.white,
             borderRadius: BorderRadius.circular(999),
