@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:internet_connection_checker_plus/internet_connection_checker_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -69,7 +70,9 @@ class _SihamaAppState extends State<SihamaApp> {
         useDefaultOptions: false,
         customCheckOptions: [
           InternetCheckOption(
-            uri: Uri.parse(SupabaseConfig.url),
+            uri: Uri.parse(
+              kIsWeb ? '${SupabaseConfig.url}/rest/v1' : SupabaseConfig.url,
+              ),
             timeout: const Duration(seconds: 4),
             responseStatusFn: (response) =>
                 response.statusCode >= 200 && response.statusCode < 500,
